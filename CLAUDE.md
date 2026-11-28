@@ -30,6 +30,10 @@ O Rafael não quer nenhuma mudança indo pro ar sem ver antes (pedido
 Isso vale também pra mudanças pequenas. Mudanças no banco (Supabase) também
 precisam de autorização antes.
 
+**👍🏾 = pode subir** (combinado em 28/11/2026): quando o Rafael responde a
+uma prévia com 👍🏾 no chat, é a autorização pra publicar aquela prévia (e
+fazer a mudança no banco que ela precisar, se houver).
+
 ## Projeto
 
 - App de scout de voleibol (PWA): Vite + React 19 + TypeScript + Tailwind 4 +
