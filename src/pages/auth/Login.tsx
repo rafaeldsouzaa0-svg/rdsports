@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Cloud } from 'lucide-react'
 import { useAuthStore } from '../../authStore'
-import { PageTitle, Card, Button, Field, BotaoVoltar } from '../../components/ui'
+import { PageTitle, Card, Button, Field } from '../../components/ui'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -19,23 +19,22 @@ export default function Login() {
     const r = await entrar(email, senha)
     setCarregando(false)
     if (!r.ok) { setErro(r.erro ?? 'Erro ao entrar.'); return }
-    navigate('/configuracoes')
+    navigate('/')
   }
 
   return (
     <div className="max-w-md mx-auto">
-      <BotaoVoltar to="/configuracoes" label="Configurações" />
-      <PageTitle icon={<Cloud size={22} />} title="Entrar na conta na nuvem" subtitle="Sincroniza seus dados entre todos os seus aparelhos" />
+      <PageTitle icon={<Cloud size={22} />} title="Entrar" subtitle="Use sua conta pra abrir o app" />
       <Card>
         <form onSubmit={onSubmit}>
           <Field label="E-mail">
-            <input className="rd-input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="rd-input" type="email" autoComplete="email" autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label="Senha">
-            <input className="rd-input" type="password" required value={senha} onChange={(e) => setSenha(e.target.value)} />
+            <input className="rd-input" type="password" autoComplete="current-password" required value={senha} onChange={(e) => setSenha(e.target.value)} />
           </Field>
           {erro && <p className="text-sm text-red-500 mb-3">{erro}</p>}
-          <Button variant="gold" type="submit" disabled={carregando}>{carregando ? 'Entrando…' : 'Entrar'}</Button>
+          <Button variant="gold" type="submit" className="w-full justify-center" style={{ minHeight: 48 }} disabled={carregando}>{carregando ? 'Entrando…' : 'Entrar'}</Button>
         </form>
         <div className="flex justify-between mt-4 text-sm text-[var(--rd-text-dim)]">
           <Link to="/auth/recuperar-senha" className="underline">Esqueci minha senha</Link>

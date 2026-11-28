@@ -48,6 +48,14 @@ function esperarDadosDoAparelho(): Promise<void> {
 
 async function aplicarPerfil(p: PerfilAcesso) {
   await esperarDadosDoAparelho()
+  if (p.papel === 'AGUARDANDO') {
+    // Conta nova esperando o treinador aceitar: não vê, não puxa e não envia
+    // nada (a tela mostra só "Aguardando liberação"). Os dados que já
+    // estiverem no aparelho ficam como estão, travados.
+    definirTravaEstagiario(true)
+    usePerfil.getState().definir(p)
+    return
+  }
   definirTravaEstagiario(p.papel === 'ESTAGIARIO')
   const marcador = marcadorDoPerfil(p)
   if (lerMarcador() !== marcador) {
@@ -60,7 +68,7 @@ async function aplicarPerfil(p: PerfilAcesso) {
 
 /** Pergunta ao banco qual é o perfil da conta. Sem resposta (offline),
  *  continua com o perfil que o aparelho já tinha. */
-async function conferirPerfil() {
+export async function conferirPerfil() {
   try {
     const p = await descobrirPerfil()
     if (p) await aplicarPerfil(p)
@@ -71,7 +79,7 @@ async function conferirPerfil() {
 
 function perfilAtual(): PerfilAcesso {
   const s = usePerfil.getState()
-  return { papel: s.papel, donoId: s.donoId, escolas: s.escolas, nome: s.nome }
+  return { papel: s.papel, donoId: s.donoId, escolas: s.escolas, nome: s.nome, userId: s.userId }
 }
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
@@ -94,6 +102,7 @@ let aplicandoDaNuvem = false
 async function puxarEMesclar() {
   try {
     const perfil = perfilAtual()
+    if (perfil.papel === 'AGUARDANDO') return
     const dados = await pullAll(perfil.papel === 'ESTAGIARIO' ? perfil.donoId : undefined)
     if (dados) {
       aplicandoDaNuvem = true
@@ -125,6 +134,7 @@ async function executarPush() {
     await puxarEMesclar()
     const s = useStore.getState()
     const perfil = perfilAtual()
+    if (perfil.papel === 'AGUARDANDO') { useSyncStatus.getState().setStatus('sincronizado'); return }
     const estagiario = perfil.papel === 'ESTAGIARIO' && perfil.donoId ? { donoId: perfil.donoId } : undefined
     if (perfil.papel === 'ESTAGIARIO' && !estagiario) return
     // Estagiário: só turmas/partidas/jogos/inventário das escolas liberadas.
@@ -169,9 +179,12 @@ function agendarPush() {
 }
 
 async function sairDoPerfilEstagiario() {
-  // Saiu da conta de estagiário: apaga do aparelho os dados da escola.
-  if (lerMarcador() !== 'dono') await aplicarPerfil(PERFIL_DONO)
-  else { definirTravaEstagiario(false); usePerfil.getState().definir(PERFIL_DONO) }
+  // Saiu da conta: se era estagiário, apaga do aparelho os dados da escola.
+  // Guarda de quem era o perfil — a próxima conta que entrar é conferida no
+  // banco antes de ver qualquer coisa.
+  const ultimo = { ...PERFIL_DONO, userId: usePerfil.getState().userId }
+  if (lerMarcador() !== 'dono') await aplicarPerfil(ultimo)
+  else { definirTravaEstagiario(false); usePerfil.getState().definir(ultimo) }
 }
 
 function pararSync() {
@@ -209,7 +222,7 @@ async function iniciarSync() {
 
 export function initSyncManager() {
   // Abre já com a trava do perfil guardado (vale também sem internet).
-  definirTravaEstagiario(usePerfil.getState().papel === 'ESTAGIARIO')
+  definirTravaEstagiario(usePerfil.getState().papel !== 'DONO')
   useAuthStore.getState().init()
   useAuthStore.subscribe((state) => {
     const logado = !!state.user

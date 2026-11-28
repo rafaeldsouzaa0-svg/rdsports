@@ -10,7 +10,8 @@ import { parseDataLocal, aproveitamento, formatDate, encontrarLogoAdversario } f
 import { normalizarPosicao } from '../types'
 import { agregarScoutAtleta, calcularRating } from '../rating'
 import { Link } from 'react-router-dom'
-import { usePerfil } from '../estagiario'
+import { usePerfil, usePedidosPendentes } from '../estagiario'
+import { UserPlus, ChevronRight } from 'lucide-react'
 
 // Visual "Álbum" (21/11/2026): cartões arredondados, etiquetas em pílula e as
 // atletas em destaque logo no Início. Tudo dentro de `.rd-album` (index.css).
@@ -19,6 +20,7 @@ export default function Dashboard() {
   const turmasAtivas = turmas.filter((t) => !t.deletedAt)
   const estagiario = usePerfil((s) => s.papel === 'ESTAGIARIO')
   const nomeEstagiario = usePerfil((s) => s.nome)
+  const pedidosPendentes = usePedidosPendentes()
 
   const partidasEmAndamento = partidas
     .filter((p) => p.status === 'EM_ANDAMENTO' && !p.deletedAt)
@@ -73,6 +75,17 @@ export default function Dashboard() {
           ))}
         </div>
       </div>
+
+      {pedidosPendentes > 0 && (
+        <Link to="/estagiarios" className="rd-card flex items-center gap-3 px-4 py-3 mb-5" style={{ minHeight: 64, borderColor: 'var(--rd-gold)', background: 'rgba(212,175,55,.08)' }}>
+          <UserPlus size={22} className="rd-accent-text shrink-0" />
+          <span className="flex-1 min-w-0">
+            <span className="block font-bold">{pedidosPendentes === 1 ? '1 estagiário aguardando' : `${pedidosPendentes} estagiários aguardando`}</span>
+            <span className="block text-xs text-[var(--rd-text-dim)]">Toque pra aceitar e escolher a escola</span>
+          </span>
+          <ChevronRight size={18} className="text-[var(--rd-text-dim)]" />
+        </Link>
+      )}
 
       {partidasEmAndamento.length > 0 && (
         <div className="mb-6 flex flex-col gap-2">

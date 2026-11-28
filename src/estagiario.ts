@@ -14,10 +14,15 @@
 // * No aparelho do estagiário só o inventário e o scout (partidas) podem ser
 //   mudados; o resto é só leitura (trava no store + telas sem botões de
 //   editar + o banco recusa).
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { supabase } from './supabaseClient'
 
-export type Papel = 'DONO' | 'ESTAGIARIO'
+/** DONO = treinador (conta com escolas próprias); ESTAGIARIO = liberado por
+ *  um treinador; AGUARDANDO = conta nova esperando o treinador aceitar
+ *  (pedido 28/11/2026 14h36: "depois dele confirmar o e-mail esperar para eu
+ *  poder aceitar ele como estagiário") — não vê nada até ser aceita. */
+export type Papel = 'DONO' | 'ESTAGIARIO' | 'AGUARDANDO'
 
 export interface PerfilAcesso {
   papel: Papel
@@ -26,6 +31,8 @@ export interface PerfilAcesso {
   /** Escolas liberadas (ids). */
   escolas: string[]
   nome?: string
+  /** Conta (id) pra qual esse perfil foi conferido no banco. */
+  userId?: string
 }
 
 export const PERFIL_DONO: PerfilAcesso = { papel: 'DONO', escolas: [] }
@@ -105,7 +112,9 @@ function lerGuardado(): PerfilAcesso {
     const raw = localStorage.getItem(CHAVE)
     if (!raw) return PERFIL_DONO
     const p = JSON.parse(raw) as PerfilAcesso
-    return p.papel === 'ESTAGIARIO' && p.donoId ? p : PERFIL_DONO
+    if (p.papel === 'ESTAGIARIO' && p.donoId) return p
+    if (p.papel === 'AGUARDANDO') return p
+    return { ...PERFIL_DONO, userId: p.userId }
   } catch {
     return PERFIL_DONO
   }
@@ -123,7 +132,7 @@ export const usePerfil = create<PerfilState>()((set) => ({
   ...lerGuardado(),
   definir: (p) => {
     guardar(p)
-    set({ papel: p.papel, donoId: p.donoId, escolas: p.escolas, nome: p.nome })
+    set({ papel: p.papel, donoId: p.donoId, escolas: p.escolas, nome: p.nome, userId: p.userId })
   },
 }))
 
@@ -132,29 +141,62 @@ export function useEhEstagiario(): boolean {
   return usePerfil((s) => s.papel === 'ESTAGIARIO')
 }
 
-/** Pergunta ao banco se essa conta é de estagiário. Sem internet (ou se der
- *  erro), devolve `null` e o aparelho continua com o perfil que já tinha. */
+/** Pergunta ao banco qual é o perfil dessa conta: estagiário liberado,
+ *  treinador (tem escolas próprias) ou conta nova aguardando ser aceita. Sem
+ *  internet (ou se der erro), devolve `null` e o aparelho continua com o
+ *  perfil que já tinha. */
 export async function descobrirPerfil(): Promise<PerfilAcesso | null> {
   const { data: u } = await supabase.auth.getUser()
   const user = u.user
   if (!user?.email) return null
-  const { data, error } = await supabase
-    .from('estagiarios')
-    .select('owner_id, escolas, nome, email, ativo')
-    .eq('email', user.email.trim().toLowerCase())
-  if (error) {
-    // Tabela ainda não existe no banco = ninguém é estagiário ainda.
-    if (/estagiarios/.test(error.message) && /(does not exist|schema cache|not find)/i.test(error.message)) return PERFIL_DONO
-    return null
-  }
+  const [{ data, error }, { data: proprias, error: erroProprias }] = await Promise.all([
+    supabase.from('estagiarios').select('owner_id, escolas, nome, email, ativo').eq('email', normalizarEmail(user.email)),
+    supabase.from('escolas').select('id').eq('owner_id', user.id).limit(1),
+  ])
+  if (error || erroProprias) return null
+  // Conta que já tem escolas próprias é de treinador e nunca vira estagiário
+  // (senão o aparelho apagaria os dados dela pra entrar no modo estagiário).
+  if (proprias && proprias.length) return { ...PERFIL_DONO, userId: user.id }
   const perfil = perfilDasLinhas(data ?? [], user.id, user.email)
-  if (perfil.papel === 'ESTAGIARIO') {
-    // Proteção: conta que já tem escolas próprias é de treinador e nunca vira
-    // estagiário (senão o aparelho apagaria os dados dela pra entrar no modo
-    // estagiário).
-    const { data: proprias, error: erroProprias } = await supabase.from('escolas').select('id').eq('owner_id', user.id).limit(1)
-    if (erroProprias) return null
-    if (proprias && proprias.length) return PERFIL_DONO
-  }
-  return perfil
+  if (perfil.papel === 'ESTAGIARIO') return { ...perfil, userId: user.id }
+  const nome = typeof user.user_metadata?.nome === 'string' ? user.user_metadata.nome : undefined
+  return { papel: 'AGUARDANDO', escolas: [], nome, userId: user.id }
+}
+
+/** O aparelho já sabe o perfil dessa conta? Sem isso, a tela fica em
+ *  "Conferindo sua conta…" em vez de mostrar algo que não devia.
+ *  Aparelho que já era do treinador antes desta versão (perfil guardado sem
+ *  conta e com dados no aparelho) continua abrindo direto, mesmo sem internet. */
+export function perfilConhecido(perfil: PerfilAcesso, userId: string, temDadosNoAparelho: boolean): boolean {
+  if (perfil.userId) return perfil.userId === userId
+  return perfil.papel === 'DONO' && temDadosNoAparelho
+}
+
+/** Conta nova pede acesso ao treinador (tabela `pedidos_estagiario`). Se já
+ *  pediu, não faz nada. Devolve a situação do pedido. */
+export async function pedirAcesso(): Promise<'PENDENTE' | 'RECUSADO' | null> {
+  const { data: u } = await supabase.auth.getUser()
+  const user = u.user
+  if (!user?.email) return null
+  const { data: atual } = await supabase.from('pedidos_estagiario').select('status').eq('user_id', user.id).maybeSingle()
+  if (atual) return atual.status as 'PENDENTE' | 'RECUSADO'
+  const nome = typeof user.user_metadata?.nome === 'string' ? user.user_metadata.nome : null
+  const { error } = await supabase.from('pedidos_estagiario').insert({ email: normalizarEmail(user.email), nome })
+  return error ? null : 'PENDENTE'
+}
+
+/** Quantos pedidos de estagiário estão esperando o treinador (Início e
+ *  Configurações mostram um aviso). Só pergunta ao banco pro treinador. */
+export function usePedidosPendentes(): number {
+  const papel = usePerfil((s) => s.papel)
+  const userId = usePerfil((s) => s.userId)
+  const [total, setTotal] = useState(0)
+  useEffect(() => {
+    if (papel !== 'DONO' || !userId) return
+    let vivo = true
+    supabase.from('pedidos_estagiario').select('user_id', { count: 'exact', head: true }).eq('status', 'PENDENTE')
+      .then(({ count }) => { if (vivo) setTotal(count ?? 0) })
+    return () => { vivo = false }
+  }, [papel, userId])
+  return total
 }

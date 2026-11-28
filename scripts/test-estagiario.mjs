@@ -3,7 +3,7 @@
 import assert from 'node:assert'
 import {
   rotaPermitidaEstagiario, filtrarMudancaEstagiario, inventarioDoEstagiario, perfilDasLinhas,
-  normalizarEmail, emailValido,
+  normalizarEmail, emailValido, perfilConhecido,
 } from '../src/estagiario.ts'
 // O store salva no IndexedDB do navegador; no teste, um IndexedDB "mudo" basta.
 globalThis.indexedDB = { open: () => ({}) }
@@ -44,6 +44,13 @@ check('E-mail diferente não conta', perfilDasLinhas([linha], 'outro', 'outro@x.
 
 check('E-mail normalizado', normalizarEmail('  Joao@Email.COM ') === 'joao@email.com')
 check('E-mail válido / inválido', emailValido('a@b.co') && !emailValido('joao') && !emailValido('a@b'))
+
+// --- Porta de entrada: quem pode ver o app sem conferir no banco ---
+check('Perfil conferido pra essa mesma conta abre direto', perfilConhecido({ papel: 'DONO', escolas: [], userId: 'u1' }, 'u1', false))
+check('Outra conta no mesmo aparelho precisa conferir antes', !perfilConhecido({ papel: 'DONO', escolas: [], userId: 'u1' }, 'u2', true))
+check('Aparelho antigo do treinador (com dados) abre direto mesmo sem internet', perfilConhecido({ papel: 'DONO', escolas: [] }, 'u1', true))
+check('Aparelho sem dados e sem perfil conferido precisa conferir', !perfilConhecido({ papel: 'DONO', escolas: [] }, 'u1', false))
+check('Conta aguardando conferida continua aguardando', perfilConhecido({ papel: 'AGUARDANDO', escolas: [], userId: 'u3' }, 'u3', false))
 
 // --- Store com a trava ligada ---
 const s = useStore.getState()
