@@ -23,6 +23,7 @@ const Treinos = lazy(() => import('./pages/Treinos'))
 const SessaoTreinoForm = lazy(() => import('./pages/SessaoTreinoForm'))
 const Assistente = lazy(() => import('./pages/Assistente'))
 const ModoBanco = lazy(() => import('./pages/ModoBanco'))
+const Inventario = lazy(() => import('./pages/Inventario'))
 const RelatorioAdversario = lazy(() => import('./pages/RelatorioAdversario'))
 const RegistrarTreino = lazy(() => import('./pages/RegistrarTreino'))
 const Login = lazy(() => import('./pages/auth/Login'))
@@ -80,6 +81,7 @@ function LayoutTreinador() {
           <Route path="/treinos/registrar" element={<RegistrarTreino />} />
           <Route path="/treinos/:id" element={<SessaoTreinoForm />} />
           <Route path="/assistente" element={<Assistente />} />
+          <Route path="/escolas/:id/inventario" element={<Inventario />} />
           <Route path="/banco" element={<ModoBanco />} />
           <Route path="/banco/:id" element={<ModoBanco />} />
           <Route path="/adversario" element={<RelatorioAdversario />} />

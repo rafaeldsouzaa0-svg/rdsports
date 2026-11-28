@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { School as SchoolIcon, Plus, Trash2, Users } from 'lucide-react'
+import { School as SchoolIcon, Plus, Trash2, Users, Package, ChevronRight } from 'lucide-react'
 import { useStore } from '../store'
 import { PageTitle, Card, Button, EmptyState, BotaoVoltar } from '../components/ui'
 import { LogoUpload } from '../components/LogoUpload'
+import { resumoInventario } from '../inventario'
+import { isoDia } from '../utils'
 
 export default function EscolaDetalhe() {
   const { id } = useParams()
-  const { escolas, turmas, atletas, addTurma, deleteTurma, updateEscola } = useStore()
+  const { escolas, turmas, atletas, inventario, addTurma, deleteTurma, updateEscola } = useStore()
   const [nome, setNome] = useState('')
   const escola = escolas.find((e) => e.id === id)
   const minhasTurmas = turmas.filter((t) => t.escolaId === id && !t.deletedAt)
@@ -25,6 +27,25 @@ export default function EscolaDetalhe() {
           onEnviado={(url) => updateEscola(escola.id, { logoUrl: url })}
         />
       </Card>
+
+      {(() => {
+        const r = resumoInventario(inventario ?? [], escola.id, isoDia(new Date()))
+        return (
+          <Link to={`/escolas/${escola.id}/inventario`} className="rd-card flex items-center gap-3 px-4 py-3 mb-4" style={{ minHeight: 64, borderColor: r.comProblema ? 'rgba(231,76,60,.45)' : undefined }}>
+            <Package size={22} className="rd-accent-text shrink-0" />
+            <span className="flex-1 min-w-0">
+              <span className="block font-bold">Inventário</span>
+              <span className="block text-xs text-[var(--rd-text-dim)]">
+                {r.total === 0 ? 'Materiais de quadra e kit médico' : `${r.total} item(ns)`}
+                {r.vencidos > 0 && <span style={{ color: 'var(--rd-erro)' }}> · {r.vencidos} vencido(s)</span>}
+                {r.venceLogo > 0 && <span style={{ color: '#e67e22' }}> · {r.venceLogo} vence(m) logo</span>}
+                {r.ruinsOuFaltando > 0 && <span style={{ color: 'var(--rd-erro)' }}> · {r.ruinsOuFaltando} ruim/faltando</span>}
+              </span>
+            </span>
+            <ChevronRight size={18} className="text-[var(--rd-text-dim)]" />
+          </Link>
+        )
+      })()}
 
       <div className="flex gap-2 mb-4">
         <input className="rd-input" placeholder="Nome da turma" value={nome} onChange={(e) => setNome(e.target.value)} />

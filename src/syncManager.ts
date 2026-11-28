@@ -72,7 +72,7 @@ async function executarPush() {
     await pushAll({
       escolas: s.escolas, turmas: s.turmas, atletas: s.atletas, adversarios: s.adversarios,
       campeonatos: s.campeonatos, partidas: s.partidas, jogosAgendados: s.jogosAgendados, avaliacoes: s.avaliacoes,
-      sessoesTreino: s.sessoesTreino, bibliotecaExercicios: s.bibliotecaExercicios, chamadas: s.chamadas ?? [],
+      sessoesTreino: s.sessoesTreino, bibliotecaExercicios: s.bibliotecaExercicios, chamadas: s.chamadas ?? [], inventario: s.inventario ?? [],
     })
     // Envio confirmado: as partidas enviadas deixam de ser "pendentes" (a
     // partir daqui a nuvem pode atualizá-las de novo). Se o envio falhou, o

@@ -352,6 +352,28 @@ export interface RegistroPresenca {
  *  só quem já foi marcado: true = veio, false = faltou. Atleta que não
  *  aparece ali ainda não foi marcada e não entra na frequência. Sincroniza
  *  inteira (coluna `dados`) na tabela `chamadas_treino`. */
+// Inventário de cada escola (pedido 28/11/2026): materiais de quadra e do
+// kit médico, com quantidade, estado e validade. Sincroniza pela tabela
+// `inventario_itens` (mesmo esquema das chamadas — ver syncTreinos.ts).
+export type CategoriaInventario = 'QUADRA' | 'MEDICO'
+export type EstadoItemInventario = 'BOM' | 'REGULAR' | 'RUIM' | 'FALTANDO'
+export interface ItemInventario {
+  id: string
+  escolaId: string
+  categoria: CategoriaInventario
+  nome: string
+  quantidade: number
+  /** Quanto deveria ter (opcional) — abaixo disso entra na lista de reposição. */
+  quantidadeIdeal?: number
+  estado: EstadoItemInventario
+  /** AAAA-MM-DD — usado principalmente no kit médico. */
+  validade?: string
+  observacao?: string
+  createdAt: string
+  updatedAt?: string
+  deletedAt?: string
+}
+
 export interface ChamadaTreino {
   id: string
   turmaId: string

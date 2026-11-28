@@ -11,7 +11,7 @@
 // reenvio pareceria uma mudança e os aparelhos ficariam "atualizando" a cópia
 // um do outro sem parar.
 import { supabase } from './supabaseClient'
-import type { SessaoTreino, ExercicioBiblioteca, ChamadaTreino } from './types'
+import type { SessaoTreino, ExercicioBiblioteca, ChamadaTreino, ItemInventario } from './types'
 
 type ComDatas = { id: string; updatedAt?: string; deletedAt?: string }
 
@@ -94,24 +94,28 @@ export async function lerTabelaInteira(tabela: string, ownerId: string, colunas 
 
 export async function enviarTreinos(
   ownerId: string,
-  estado: { sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas?: ChamadaTreino[] },
+  estado: { sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas?: ChamadaTreino[]; inventario?: ItemInventario[] },
 ): Promise<void> {
   if (estado.sessoesTreino.length) await enviar('sessoes_treino', estado.sessoesTreino.map((s) => paraLinha(s, ownerId)))
   if (estado.bibliotecaExercicios.length) await enviar('exercicios_biblioteca', estado.bibliotecaExercicios.map((e) => paraLinha(e, ownerId)))
   // Chamada dos treinos (21/11/2026): mesmo esquema, tabela `chamadas_treino`.
   if (estado.chamadas?.length) await enviar('chamadas_treino', estado.chamadas.map((c) => paraLinha(c, ownerId)))
+  // Inventário das escolas (28/11/2026): mesmo esquema, tabela `inventario_itens`.
+  if (estado.inventario?.length) await enviar('inventario_itens', estado.inventario.map((i) => paraLinha(i, ownerId)))
 }
 
-export async function lerTreinos(ownerId: string): Promise<{ sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas: ChamadaTreino[] }> {
+export async function lerTreinos(ownerId: string): Promise<{ sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas: ChamadaTreino[]; inventario: ItemInventario[] }> {
   const colunas = 'id, dados, updated_at, deleted_at'
-  const [sessoes, exercicios, chamadas] = await Promise.all([
+  const [sessoes, exercicios, chamadas, inventario] = await Promise.all([
     lerTabelaInteira('sessoes_treino', ownerId, colunas),
     lerTabelaInteira('exercicios_biblioteca', ownerId, colunas),
     lerTabelaInteira('chamadas_treino', ownerId, colunas),
+    lerTabelaInteira('inventario_itens', ownerId, colunas),
   ])
   return {
     sessoesTreino: sessoes.map((l) => daLinha<SessaoTreino>(l)),
     bibliotecaExercicios: exercicios.map((l) => daLinha<ExercicioBiblioteca>(l)),
     chamadas: chamadas.map((l) => daLinha<ChamadaTreino>(l)),
+    inventario: inventario.map((l) => daLinha<ItemInventario>(l)),
   }
 }

@@ -5,7 +5,7 @@ import { uid, nowISO, isoDia } from './utils'
 import type {
   Escola, Turma, Equipe, Categoria, Atleta, Adversario, Campeonato,
   Partida, HorarioTreino, JogoAgendado, RegistroPresenca, AvaliacaoPeriodica,
-  FormatoPartida, SessaoTreino, QuadroTreino, ExercicioBiblioteca, ChamadaTreino,
+  FormatoPartida, SessaoTreino, QuadroTreino, ExercicioBiblioteca, ChamadaTreino, ItemInventario,
 } from './types'
 import { marcarNaChamada, marcarTodasPresentes } from './chamada'
 import { repararPartidas } from './repararScout'
@@ -84,6 +84,11 @@ interface RDState {
   presencas: RegistroPresenca[]
   /** Chamada dos treinos (21/11/2026) — ver chamada.ts. */
   chamadas: ChamadaTreino[]
+  /** Inventário das escolas (28/11/2026 — ver inventario.ts). */
+  inventario: ItemInventario[]
+  addItemInventario: (item: Omit<ItemInventario, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>) => string
+  atualizarItemInventario: (id: string, patch: Partial<Omit<ItemInventario, 'id' | 'createdAt' | 'escolaId'>>) => void
+  excluirItemInventario: (id: string) => void
   avaliacoes: AvaliacaoPeriodica[]
   sessoesTreino: SessaoTreino[]
   bibliotecaExercicios: ExercicioBiblioteca[]
@@ -173,6 +178,7 @@ export const useStore = create<RDState>()(
       jogosAgendados: [],
       presencas: [],
       chamadas: [],
+      inventario: [],
       avaliacoes: [],
       sessoesTreino: [],
       bibliotecaExercicios: [],
@@ -368,6 +374,20 @@ export const useStore = create<RDState>()(
         return av
       },
 
+      addItemInventario: (item) => {
+        const agora = carimbo()
+        const novo: ItemInventario = { ...item, id: uid(), createdAt: agora, updatedAt: agora }
+        setState((s) => ({ inventario: [...(s.inventario ?? []), novo] }))
+        return novo.id
+      },
+      atualizarItemInventario: (id, patch) => {
+        setState((s) => ({ inventario: (s.inventario ?? []).map((i) => (i.id === id ? { ...i, ...patch, updatedAt: carimbo() } : i)) }))
+      },
+      excluirItemInventario: (id) => {
+        const agora = carimbo()
+        setState((s) => ({ inventario: (s.inventario ?? []).map((i) => (i.id === id ? { ...i, deletedAt: agora, updatedAt: agora } : i)) }))
+      },
+
       criarSessaoTreino: (turmaId) => {
         const agora = carimbo()
         const sessao: SessaoTreino = {
@@ -471,6 +491,7 @@ export const useStore = create<RDState>()(
           sessoesTreino: mesclarPorId(s.sessoesTreino, dados.sessoesTreino),
           bibliotecaExercicios: mesclarPorId(s.bibliotecaExercicios, dados.bibliotecaExercicios),
           chamadas: mesclarPorId(s.chamadas ?? [], dados.chamadas ?? []),
+          inventario: mesclarPorId(s.inventario ?? [], dados.inventario ?? []),
         }
         // `mesclarPorId` devolve a MESMA referência de array quando nada
         // mudou naquela lista — se nenhuma das listas mudou, nem chama setState,
@@ -498,6 +519,7 @@ export const useStore = create<RDState>()(
           jogosAgendados: dados.jogosAgendados,
           presencas: dados.presencas,
           chamadas: dados.chamadas ?? [],
+          inventario: dados.inventario ?? [],
           avaliacoes: dados.avaliacoes,
           sessoesTreino: dados.sessoesTreino,
           bibliotecaExercicios: dados.bibliotecaExercicios ?? [],
