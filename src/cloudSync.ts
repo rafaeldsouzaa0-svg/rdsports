@@ -114,6 +114,13 @@ async function getOrCreateAdversarioTreino(ownerId: string): Promise<string> {
 // (um upsert só por tabela); (2) atletas também vira um upsert em lote só;
 // (3) sets/rallies/eventos/substituições de TODAS as partidas são juntados
 // e enviados em 4 upserts em lote no final, em vez de um por registro.
+/** Envio do perfil Estagiário: SÓ o inventário das escolas liberadas, na
+ *  conta do treinador (o banco confere a escola de cada item). */
+export async function pushInventarioEstagiario(donoId: string, itens: ItemInventario[]): Promise<void> {
+  if (!itens.length) return
+  await enviarTreinos(donoId, { sessoesTreino: [], bibliotecaExercicios: [], inventario: itens })
+}
+
 export async function pushAll(estado: {
   escolas: Escola[]; turmas: Turma[]; atletas: Atleta[]; adversarios: Adversario[]
   campeonatos: Campeonato[]; partidas: Partida[]; jogosAgendados: JogoAgendado[]; avaliacoes: AvaliacaoPeriodica[]
@@ -337,8 +344,10 @@ export async function pushAll(estado: {
 }
 
 // --- PULL: lê tudo que existe na nuvem pra essa conta e remonta no formato local ---
-export async function pullAll(): Promise<DadosNuvem | null> {
-  const ownerId = await getOwnerId()
+/** `donoId`: no perfil Estagiário (28/11/2026), lê a conta do treinador —
+ *  o banco só devolve as linhas das escolas liberadas pro estagiário. */
+export async function pullAll(donoId?: string): Promise<DadosNuvem | null> {
+  const ownerId = donoId ?? (await getOwnerId())
   if (!ownerId) return null
 
   // CORREÇÃO (11/11/2026): cada tabela é lida INTEIRA, de 1000 em 1000. Antes

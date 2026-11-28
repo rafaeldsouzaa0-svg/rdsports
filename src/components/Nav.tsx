@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Home, School, BarChart3, Calendar, Trophy, Settings, CalendarRange, ClipboardList, X, Menu, Volleyball, Sparkles, MonitorSmartphone, Swords } from 'lucide-react'
+import { Home, School, BarChart3, Calendar, Trophy, Settings, CalendarRange, ClipboardList, X, Menu, Volleyball, Sparkles, MonitorSmartphone, Swords, BadgeCheck } from 'lucide-react'
+import { usePerfil } from '../estagiario'
+import { useStore } from '../store'
 
 const items = [
   { to: '/', label: 'Início', Icon: Home },
@@ -16,10 +18,42 @@ const items = [
   { to: '/configuracoes', label: 'Config.', Icon: Settings },
 ]
 
+// Menu do perfil Estagiário (28/11/2026): só o que foi liberado.
+const itemsEstagiario = [
+  { to: '/', label: 'Início', Icon: Home },
+  { to: '/escolas', label: 'Escola', Icon: School },
+  { to: '/historico', label: 'Jogos e scout', Icon: Trophy },
+  { to: '/estatisticas', label: 'Estatísticas', Icon: BarChart3 },
+  { to: '/configuracoes', label: 'Conta', Icon: Settings },
+]
+
+function useItensMenu() {
+  return usePerfil((s) => s.papel) === 'ESTAGIARIO' ? itemsEstagiario : items
+}
+
+/** Selo "Estagiário · H10" no topo do menu. */
+export function SeloEstagiario({ compacto = false }: { compacto?: boolean }) {
+  const papel = usePerfil((s) => s.papel)
+  const ids = usePerfil((s) => s.escolas)
+  const escolas = useStore((s) => s.escolas)
+  if (papel !== 'ESTAGIARIO') return null
+  const nomes = ids.map((id) => escolas.find((e) => e.id === id)?.nome).filter(Boolean).join(', ')
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full font-bold ${compacto ? 'text-[11px] px-2 py-0.5' : 'text-xs px-2.5 py-1 mb-2'}`}
+      style={{ background: 'rgba(212,175,55,.16)', color: 'var(--rd-gold)', border: '1px solid rgba(212,175,55,.4)' }}
+    >
+      <BadgeCheck size={compacto ? 12 : 14} /> Estagiário{nomes ? ` · ${nomes}` : ''}
+    </span>
+  )
+}
+
 export function SidebarNav() {
+  const itens = useItensMenu()
   return (
     <nav className="hidden md:flex flex-col gap-1 w-56 shrink-0 border-r border-[var(--rd-border)] p-3">
-      {items.map((it) => (
+      <SeloEstagiario />
+      {itens.map((it) => (
         <NavLink
           key={it.to}
           to={it.to}
@@ -40,6 +74,7 @@ export function SidebarNav() {
  *  disputar espaço com o jogo — essa gaveta dá acesso às mesmas páginas sem
  *  precisar sair do fluxo. Fecha sozinha ao tocar num link. */
 export function MenuGaveta({ aberto, onFechar }: { aberto: boolean; onFechar: () => void }) {
+  const itens = useItensMenu()
   if (!aberto) return null
   return (
     <div
@@ -56,7 +91,8 @@ export function MenuGaveta({ aberto, onFechar }: { aberto: boolean; onFechar: ()
           <span className="text-xs font-bold uppercase tracking-wide text-[var(--rd-text-dim)]">Menu</span>
           <button onClick={onFechar} className="text-[var(--rd-text-dim)] p-1"><X size={18} /></button>
         </div>
-        {items.map((it) => (
+        <div className="px-1"><SeloEstagiario /></div>
+        {itens.map((it) => (
           <NavLink
             key={it.to}
             to={it.to}
@@ -92,6 +128,7 @@ export function TopoMobile() {
         </button>
         <Volleyball size={18} className="rd-accent-text" />
         <span className="font-black text-sm tracking-tight">RDSports</span>
+        <span className="ml-auto"><SeloEstagiario compacto /></span>
       </header>
       <MenuGaveta aberto={aberto} onFechar={() => setAberto(false)} />
     </>

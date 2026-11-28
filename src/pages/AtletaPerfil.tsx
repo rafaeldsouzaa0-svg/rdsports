@@ -12,6 +12,7 @@ import { analisePorAtletaEPosicao } from '../scoutEngine'
 import { formatDate } from '../utils'
 import { calcularIdade } from '../convocacao'
 import GraficoEvolucao from '../components/GraficoEvolucao'
+import { useEhEstagiario } from '../estagiario'
 
 const ROMANO_POS = ['I', 'II', 'III', 'IV', 'V', 'VI']
 
@@ -115,6 +116,7 @@ function gerarCodigoAcesso(): string {
 export default function AtletaPerfil() {
   const { id } = useParams()
   const { atletas, turmas, partidas, updateAtleta } = useStore()
+  const estagiario = useEhEstagiario()
   const [copiado, setCopiado] = useState(false)
   const atleta = atletas.find((a) => a.id === id)
 
@@ -210,17 +212,17 @@ export default function AtletaPerfil() {
         </div>
       )}
 
-      <Card className="mb-5">
+      {!estagiario && <Card className="mb-5">
         <div className="font-bold text-sm mb-3 flex items-center gap-2"><Camera size={16} className="rd-accent-text" /> Foto</div>
         <LogoUpload
           logoUrl={atleta.fotoUrl} prefixo="atleta" id={atleta.id} nome={atleta.nome} tamanho={56}
           onEnviado={(url) => updateAtleta(atleta.id, { fotoUrl: url })}
         />
-      </Card>
+      </Card>}
 
       <Card className="mb-5">
-        <div className="font-bold text-sm mb-3">📋 Cadastro</div>
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="font-bold text-sm mb-3">📋 Cadastro{estagiario && <span className="font-normal text-xs text-[var(--rd-text-dim)]"> · só leitura</span>}</div>
+        <fieldset disabled={estagiario} className="grid sm:grid-cols-2 gap-3 border-0 p-0 m-0 min-w-0">
           {/* Data de nascimento junto com a idade (pedido 11/11/2026): com a
               data preenchida, a idade é calculada sozinha e o campo de idade
               fica só pra leitura; sem data, a idade continua digitada à mão. */}
@@ -293,10 +295,10 @@ export default function AtletaPerfil() {
             />
             <span className="block text-[11px] text-[var(--rd-text-dim)] mt-1">Separe por vírgula. No scout por voz, falar o apelido ou o sobrenome também acha a atleta.</span>
           </Field>
-        </div>
+        </fieldset>
       </Card>
 
-      <Card className="mb-5">
+      {!estagiario && <Card className="mb-5">
         <div className="font-bold text-sm mb-3 flex items-center gap-2"><KeyRound size={16} className="rd-accent-text" /> Portal da Atleta</div>
         <p className="text-xs text-[var(--rd-text-dim)] mb-3">
           Com este código, a própria atleta pode entrar no Portal da Atleta (em outra aba/dispositivo) e ver só o rating e o scout dela, sem precisar de login do treinador.
@@ -315,7 +317,7 @@ export default function AtletaPerfil() {
             <KeyRound size={16} /> Gerar código de acesso
           </Button>
         )}
-      </Card>
+      </Card>}
 
       <Card className="mb-5 flex items-center justify-between flex-wrap gap-2">
         <span className="text-sm font-bold flex items-center gap-2"><Download size={16} className="rd-accent-text" /> Compartilhar perfil</span>

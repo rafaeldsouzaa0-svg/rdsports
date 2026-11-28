@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Settings, Cloud, LogOut, RefreshCw, Trash2, Download, Upload, Shield } from 'lucide-react'
+import { Settings, Cloud, LogOut, RefreshCw, Trash2, Download, Upload, Shield, UserCog, ChevronRight } from 'lucide-react'
+import { usePerfil } from '../estagiario'
+import { SeloEstagiario } from '../components/Nav'
 import { PageTitle, Card, Button, IndicadorSync } from '../components/ui'
 import { LogoUpload } from '../components/LogoUpload'
 import { useAuthStore } from '../authStore'
@@ -18,6 +20,8 @@ export default function Configuracoes() {
   const [mensagem, setMensagem] = useState<string | null>(null)
   const [mensagemBackup, setMensagemBackup] = useState<string | null>(null)
   const inputRestaurarRef = useRef<HTMLInputElement>(null)
+  const perfil = usePerfil()
+  const estagiario = perfil.papel === 'ESTAGIARIO'
 
   function baixarBackupCompleto() {
     const s = useStore.getState()
@@ -61,7 +65,7 @@ export default function Configuracoes() {
     setSincronizando(true)
     setMensagem(null)
     try {
-      const dados = await pullAll()
+      const dados = await pullAll(estagiario ? perfil.donoId : undefined)
       if (dados) {
         mesclarDaNuvem(dados)
         setMensagem('Dados atualizados a partir da nuvem.')
@@ -75,7 +79,7 @@ export default function Configuracoes() {
 
   return (
     <div>
-      <PageTitle icon={<Settings size={22} />} title="Configurações" />
+      <PageTitle icon={<Settings size={22} />} title={estagiario ? 'Conta' : 'Configurações'} />
 
       <Card className="mb-5">
         <div className="flex items-center gap-2 font-semibold mb-2">
@@ -85,7 +89,14 @@ export default function Configuracoes() {
           <p className="text-sm text-[var(--rd-text-dim)]">Carregando…</p>
         ) : user ? (
           <div>
-            <p className="text-sm mb-1">Conectado como <strong>{user.email}</strong>. Seus dados estão sincronizados com todos os aparelhos logados nesta conta.</p>
+            {estagiario ? (
+              <>
+                <SeloEstagiario />
+                <p className="text-sm mb-1">Conectado como <strong>{user.email}</strong>. Você vê só a(s) escola(s) liberada(s) pelo treinador e pode ajustar o inventário. O resto é só pra consulta.</p>
+              </>
+            ) : (
+              <p className="text-sm mb-1">Conectado como <strong>{user.email}</strong>. Seus dados estão sincronizados com todos os aparelhos logados nesta conta.</p>
+            )}
             {/* Indicador de sincronização (pedido 30/10/2026: antes só aparecia
                dentro do Scout ao vivo — colocado aqui também pra dar pra
                conferir "está sincronizado?" sem precisar estar numa partida,
@@ -113,6 +124,18 @@ export default function Configuracoes() {
           </div>
         )}
       </Card>
+
+      {!estagiario && <>
+      {user && (
+        <Link to="/estagiarios" className="rd-card flex items-center gap-3 px-4 py-3 mb-5" style={{ minHeight: 64 }}>
+          <UserCog size={22} className="rd-accent-text shrink-0" />
+          <span className="flex-1 min-w-0">
+            <span className="block font-bold">Estagiários</span>
+            <span className="block text-xs text-[var(--rd-text-dim)]">Libere a escola de cada estagiário/auxiliar</span>
+          </span>
+          <ChevronRight size={18} className="text-[var(--rd-text-dim)]" />
+        </Link>
+      )}
 
       <Card className="mb-5">
         <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -174,6 +197,7 @@ export default function Configuracoes() {
           global) ainda serão trazidas de volta nas próximas atualizações.
         </p>
       </Card>
+      </>}
     </div>
   )
 }

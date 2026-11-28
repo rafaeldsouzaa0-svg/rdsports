@@ -6,11 +6,14 @@ import { PageTitle, Card, Button, EmptyState, BotaoVoltar } from '../components/
 import { LogoUpload } from '../components/LogoUpload'
 import { resumoInventario } from '../inventario'
 import { isoDia } from '../utils'
+import { useEhEstagiario } from '../estagiario'
+import { LogoExibicao } from '../components/LogoUpload'
 
 export default function EscolaDetalhe() {
   const { id } = useParams()
   const { escolas, turmas, atletas, inventario, addTurma, deleteTurma, updateEscola } = useStore()
   const [nome, setNome] = useState('')
+  const estagiario = useEhEstagiario()
   const escola = escolas.find((e) => e.id === id)
   const minhasTurmas = turmas.filter((t) => t.escolaId === id && !t.deletedAt)
 
@@ -21,12 +24,17 @@ export default function EscolaDetalhe() {
       <BotaoVoltar to="/escolas" label="Escolas" />
       <PageTitle icon={<SchoolIcon size={24} />} title={escola.nome} subtitle="Turmas desta escola" />
 
-      <Card className="mb-4">
+      {estagiario ? (
+        <Card className="mb-4 flex items-center gap-3">
+          <LogoExibicao logoUrl={escola.logoUrl} nome={escola.nome} tamanho={48} />
+          <span className="font-bold">{escola.nome}</span>
+        </Card>
+      ) : <Card className="mb-4">
         <LogoUpload
           logoUrl={escola.logoUrl} prefixo="escola" id={escola.id} nome={escola.nome}
           onEnviado={(url) => updateEscola(escola.id, { logoUrl: url })}
         />
-      </Card>
+      </Card>}
 
       {(() => {
         const r = resumoInventario(inventario ?? [], escola.id, isoDia(new Date()))
@@ -47,12 +55,12 @@ export default function EscolaDetalhe() {
         )
       })()}
 
-      <div className="flex gap-2 mb-4">
+      {!estagiario && <div className="flex gap-2 mb-4">
         <input className="rd-input" placeholder="Nome da turma" value={nome} onChange={(e) => setNome(e.target.value)} />
         <Button variant="gold" onClick={() => { if (nome.trim()) { addTurma(escola.id, nome.trim()); setNome('') } }}>
           <Plus size={16} /> Adicionar
         </Button>
-      </div>
+      </div>}
 
       {minhasTurmas.length === 0 ? (
         <EmptyState icon={<Users size={40} />} text="Nenhuma turma cadastrada ainda." />
@@ -66,7 +74,7 @@ export default function EscolaDetalhe() {
                   {atletas.filter((a) => a.turmaId === t.id && !a.deletedAt).length} atleta(s)
                 </div>
               </Link>
-              <Button variant="danger" onClick={() => { if (confirm(`Excluir a turma "${t.nome}"? Dá pra restaurar depois pela Lixeira.`)) deleteTurma(t.id) }}><Trash2 size={16} /></Button>
+              {!estagiario && <Button variant="danger" onClick={() => { if (confirm(`Excluir a turma "${t.nome}"? Dá pra restaurar depois pela Lixeira.`)) deleteTurma(t.id) }}><Trash2 size={16} /></Button>}
             </Card>
           ))}
         </div>

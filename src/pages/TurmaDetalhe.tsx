@@ -4,6 +4,7 @@ import { Users, Plus, Trash2, Dumbbell, CalendarPlus, CalendarDays, Pencil, Mess
 import { useStore } from '../store'
 import { PageTitle, Card, Button, EmptyState, Field, BotaoVoltar } from '../components/ui'
 import ConvocacaoForm from '../components/ConvocacaoForm'
+import { useEhEstagiario } from '../estagiario'
 import ChamadaCard from '../components/ChamadaCard'
 import { frequenciaPorAtleta } from '../chamada'
 import { FORMATOS_PARTIDA } from '../types'
@@ -54,6 +55,8 @@ export default function TurmaDetalhe() {
 
   // Scout de JOGO só começa pelo Calendário (pedido 11/11/2026), a partir de
   // um jogo agendado com convocação. Aqui na turma fica só o Treino.
+  const estagiario = useEhEstagiario()
+
   function iniciarTreino() {
     const p = criarPartida(turmaId, 'TREINO', formato)
     navigate(`/scout/${p.id}`)
@@ -62,12 +65,12 @@ export default function TurmaDetalhe() {
   return (
     <div>
       <BotaoVoltar to={`/escolas/${turma.escolaId}`} label={escolas.find((e) => e.id === turma.escolaId)?.nome ?? 'Escola'} />
-      <PageTitle icon={<Users size={24} />} title={turma.nome} subtitle="Jogos, convocação e atletas" />
+      <PageTitle icon={<Users size={24} />} title={turma.nome} subtitle={estagiario ? 'Próximos jogos e atletas' : 'Jogos, convocação e atletas'} />
 
       <Card className="mb-5">
         <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
           <div className="font-bold text-sm flex items-center gap-2"><CalendarDays size={18} /> Próximos jogos</div>
-          {formJogo !== 'novo' && (
+          {formJogo !== 'novo' && !estagiario && (
             <Button variant="gold" onClick={() => setFormJogo('novo')}><CalendarPlus size={16} /> Agendar jogo</Button>
           )}
         </div>
@@ -79,7 +82,7 @@ export default function TurmaDetalhe() {
         )}
 
         {proximosJogos.length === 0 && formJogo !== 'novo' && (
-          <p className="text-sm text-[var(--rd-text-dim)]">Nenhum jogo agendado. Agende aqui com a convocação; no dia, o scout começa pelo Calendário.</p>
+          <p className="text-sm text-[var(--rd-text-dim)]">{estagiario ? 'Nenhum jogo agendado.' : 'Nenhum jogo agendado. Agende aqui com a convocação; no dia, o scout começa pelo Calendário.'}</p>
         )}
 
         <div className="grid gap-2 mt-2">
@@ -101,9 +104,11 @@ export default function TurmaDetalhe() {
                     {j.convocadas?.length ? `${j.convocadas.length} convocada(s)` : 'Sem convocação ainda'}
                   </div>
                 </div>
+                {!estagiario && <>
                 <Button onClick={() => setFormJogo(j.id)} aria-label="Editar convocação"><Pencil size={16} /></Button>
                 <Button onClick={() => navigate('/calendario', { state: { abrirDia: j.data } })} aria-label="Ver no calendário"><CalendarDays size={16} /></Button>
                 <Button variant="danger" onClick={() => { if (confirm(`Excluir o jogo contra ${j.adversarioNome}?`)) deleteJogoAgendado(j.id) }} aria-label="Excluir jogo"><Trash2 size={16} /></Button>
+                </>}
               </div>
               {/* Mandar a convocação pro coordenador (pedido 12/11/2026). */}
               <div className="flex gap-2 mt-2.5">
@@ -126,6 +131,7 @@ export default function TurmaDetalhe() {
         </div>
       </Card>
 
+      {!estagiario && <>
       <ChamadaCard turmaId={turmaId} atletas={meusAtletas} />
 
       <Card className="mb-5">
@@ -155,6 +161,7 @@ export default function TurmaDetalhe() {
           <Plus size={16} /> Adicionar
         </Button>
       </div>
+      </>}
 
       {meusAtletas.length === 0 ? (
         <EmptyState icon={<Users size={40} />} text="Nenhuma atleta cadastrada ainda." />
@@ -177,7 +184,7 @@ export default function TurmaDetalhe() {
                     </span>
                   )}
                 </Link>
-                <Button variant="danger" onClick={() => { if (confirm(`Excluir a atleta "${a.nome}"? Dá pra restaurar depois pela Lixeira.`)) deleteAtleta(a.id) }}><Trash2 size={16} /></Button>
+                {!estagiario && <Button variant="danger" onClick={() => { if (confirm(`Excluir a atleta "${a.nome}"? Dá pra restaurar depois pela Lixeira.`)) deleteAtleta(a.id) }}><Trash2 size={16} /></Button>}
               </Card>
             )
           })}
