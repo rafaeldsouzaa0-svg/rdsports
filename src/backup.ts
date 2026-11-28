@@ -8,7 +8,7 @@
 import type {
   Escola, Turma, Equipe, Categoria, Atleta, Adversario, Campeonato,
   Partida, HorarioTreino, JogoAgendado, RegistroPresenca, AvaliacaoPeriodica,
-  SessaoTreino, ExercicioBiblioteca, ChamadaTreino,
+  SessaoTreino, ExercicioBiblioteca, ChamadaTreino, ItemInventario,
 } from './types'
 
 export interface BackupDados {
@@ -25,6 +25,8 @@ export interface BackupDados {
   presencas: RegistroPresenca[]
   /** Chamada dos treinos (21/11/2026). Opcional: backups antigos não têm. */
   chamadas?: ChamadaTreino[]
+  /** Inventário das escolas (28/11/2026). Opcional: backups antigos não têm. */
+  inventario?: ItemInventario[]
   avaliacoes: AvaliacaoPeriodica[]
   sessoesTreino: SessaoTreino[]
   bibliotecaExercicios?: ExercicioBiblioteca[]
@@ -40,7 +42,7 @@ export interface ArquivoBackup {
 const CHAVES_BACKUP: (keyof BackupDados)[] = [
   'escolas', 'turmas', 'equipes', 'categorias', 'atletas', 'adversarios',
   'campeonatos', 'partidas', 'horariosTreino', 'jogosAgendados', 'presencas',
-  'avaliacoes', 'sessoesTreino', 'bibliotecaExercicios', 'chamadas',
+  'avaliacoes', 'sessoesTreino', 'bibliotecaExercicios', 'chamadas', 'inventario',
 ]
 
 export function montarArquivoBackup(dados: BackupDados): ArquivoBackup {
@@ -72,6 +74,7 @@ export function resumoBackup(dados: BackupDados): { label: string; total: number
     { label: 'partidas', total: dados.partidas?.length ?? 0 },
     { label: 'sessões de treino', total: dados.sessoesTreino?.length ?? 0 },
     { label: 'exercícios na biblioteca', total: dados.bibliotecaExercicios?.length ?? 0 },
+    { label: 'itens de inventário', total: dados.inventario?.filter((i) => !i.deletedAt).length ?? 0 },
   ]
 }
 
