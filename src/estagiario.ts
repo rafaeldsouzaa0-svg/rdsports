@@ -11,8 +11,9 @@
 // * Quem entra com uma conta cadastrada ali vira ESTAGIÁRIO: o aparelho puxa
 //   os dados da conta do treinador, e o próprio banco (regras de acesso) só
 //   devolve o que é das escolas liberadas.
-// * No aparelho do estagiário só o inventário pode ser mudado; o resto é só
-//   leitura (trava no store + telas sem botões de editar + o banco recusa).
+// * No aparelho do estagiário só o inventário e o scout (partidas) podem ser
+//   mudados; o resto é só leitura (trava no store + telas sem botões de
+//   editar + o banco recusa).
 import { create } from 'zustand'
 import { supabase } from './supabaseClient'
 
@@ -32,7 +33,8 @@ export const PERFIL_DONO: PerfilAcesso = { papel: 'DONO', escolas: [] }
 // --- Telas que o estagiário pode abrir ---
 // Início, Escolas (só as liberadas), turma, perfil da atleta, inventário,
 // jogos já feitos (Histórico + Relatório = scout), Estatísticas e
-// Configurações (pra poder sair da conta).
+// Configurações (pra poder sair da conta). Scout ao vivo liberado em
+// 28/11/2026 14h25 ("Ele pode fazer o scout ao vivo sim").
 const ROTAS_PERMITIDAS = [
   /^\/$/,
   /^\/escolas\/?$/,
@@ -42,6 +44,7 @@ const ROTAS_PERMITIDAS = [
   /^\/atletas\/[^/]+\/?$/,
   /^\/historico\/?$/,
   /^\/relatorio\/[^/]+\/?$/,
+  /^\/scout\/[^/]+\/?$/,
   /^\/estatisticas\/?$/,
   /^\/configuracoes\/?$/,
   /^\/auth\//,
@@ -52,10 +55,11 @@ export function rotaPermitidaEstagiario(caminho: string): boolean {
 }
 
 // --- Trava de edição ---
-// Partes do estado que o estagiário pode mudar no aparelho.
-const CHAVES_EDITAVEIS = new Set(['inventario'])
+// Partes do estado que o estagiário pode mudar no aparelho: inventário,
+// scout (partidas) e jogos agendados (ao começar o scout o jogo sai da lista).
+const CHAVES_EDITAVEIS = new Set(['inventario', 'partidas', 'jogosAgendados'])
 
-/** Fica só com o que o estagiário pode mudar (o inventário). */
+/** Fica só com o que o estagiário pode mudar. */
 export function filtrarMudancaEstagiario<T extends Record<string, unknown>>(mudanca: T): Partial<T> {
   const saida: Partial<T> = {}
   for (const k of Object.keys(mudanca)) {

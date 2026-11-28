@@ -17,17 +17,17 @@ function check(desc, cond) {
 }
 
 // --- Telas ---
-for (const r of ['/', '/escolas', '/escolas/abc', '/escolas/abc/inventario', '/turmas/t1', '/atletas/a1', '/historico', '/relatorio/p1', '/estatisticas', '/configuracoes', '/auth/login']) {
+for (const r of ['/', '/escolas', '/escolas/abc', '/escolas/abc/inventario', '/turmas/t1', '/atletas/a1', '/historico', '/relatorio/p1', '/scout/p1', '/estatisticas', '/configuracoes', '/auth/login']) {
   check(`Estagiário abre ${r}`, rotaPermitidaEstagiario(r))
 }
-for (const r of ['/scout/p1', '/treinos', '/treinos/x', '/calendario', '/temporada', '/lixeira', '/assistente', '/banco', '/adversario', '/estagiarios', '/escolas/abc/outra']) {
+for (const r of ['/treinos', '/treinos/x', '/calendario', '/temporada', '/lixeira', '/assistente', '/banco', '/adversario', '/estagiarios', '/escolas/abc/outra']) {
   check(`Estagiário NÃO abre ${r}`, !rotaPermitidaEstagiario(r))
 }
 
 // --- Trava de edição ---
-const mudanca = { escolas: [1], partidas: [2], inventario: [3], atletas: [4] }
+const mudanca = { escolas: [1], partidas: [2], inventario: [3], atletas: [4], jogosAgendados: [5], turmas: [6] }
 const filtrada = filtrarMudancaEstagiario(mudanca)
-check('Só o inventário passa pela trava', Object.keys(filtrada).join() === 'inventario' && filtrada.inventario[0] === 3)
+check('Só inventário, scout (partidas) e jogos agendados passam pela trava', Object.keys(filtrada).sort().join() === 'inventario,jogosAgendados,partidas' && filtrada.inventario[0] === 3)
 
 const itens = [{ id: 'i1', escolaId: 'h10' }, { id: 'i2', escolaId: 'aubrick' }, { id: 'i3', escolaId: 'h10' }]
 check('Envia só o inventário das escolas liberadas', inventarioDoEstagiario(itens, ['h10']).map((i) => i.id).join() === 'i1,i3')
@@ -54,6 +54,12 @@ const idItem = s.addItemInventario({ escolaId: 'h10', categoria: 'QUADRA', nome:
 check('Com a trava, estagiário inclui item no inventário', useStore.getState().inventario.some((i) => i.id === idItem))
 s.atualizarItemInventario(idItem, { quantidade: 7 })
 check('Com a trava, estagiário ajusta o inventário', useStore.getState().inventario.find((i) => i.id === idItem).quantidade === 7)
+const partida = s.criarPartida('tur-h10', 'JOGO', 'MELHOR_DE_3', { adversarioNome: 'Anglo' })
+check('Com a trava, estagiário começa o scout', useStore.getState().partidas.some((p) => p.id === partida.id))
+s.atualizarPartida(partida.id, { setsGanhosCasa: 1 })
+check('Com a trava, estagiário marca o scout', useStore.getState().partidas.find((p) => p.id === partida.id).setsGanhosCasa === 1)
+s.addAtleta('tur-h10', 'Atleta nova')
+check('Com a trava, estagiário não cadastra atleta', useStore.getState().atletas.length === 0)
 s.mesclarDaNuvem({ escolas: [{ id: 'h10', nome: 'H10', createdAt: '2026-11-28' }], turmas: [], atletas: [], adversarios: [], campeonatos: [], partidas: [], jogosAgendados: [], avaliacoes: [], sessoesTreino: [], bibliotecaExercicios: [], chamadas: [], inventario: [] })
 check('O que vem da nuvem entra mesmo com a trava', useStore.getState().escolas.length === 1)
 s.updateEscola('h10', { nome: 'Outro nome' })

@@ -92,9 +92,7 @@ export default function Dashboard() {
                   <div className="text-xs text-[var(--rd-text-dim)]">{p.setsGanhosCasa} × {p.setsGanhosAdversario} sets — {formatDate(p.data)}</div>
                 </div>
               </div>
-              {estagiario
-                ? <Link to={`/relatorio/${p.id}`}><Button>Ver scout</Button></Link>
-                : <Link to={`/scout/${p.id}`}><Button variant="gold">Continuar partida</Button></Link>}
+              <Link to={`/scout/${p.id}`}><Button variant="gold">Continuar partida</Button></Link>
             </Card>
           ))}
         </div>

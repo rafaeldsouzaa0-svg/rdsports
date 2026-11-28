@@ -86,7 +86,7 @@ export default function Historico() {
                 {p.tipo === 'JOGO' && (
                   <LogoExibicao logoUrl={encontrarLogoAdversario(adversarios, p.adversarioNome)} nome={p.adversarioNome ?? 'Adversário'} tamanho={32} />
                 )}
-                <Link to={p.status === 'EM_ANDAMENTO' && !estagiario ? `/scout/${p.id}` : `/relatorio/${p.id}`} className="flex-1 min-w-0 hover:opacity-80">
+                <Link to={p.status === 'EM_ANDAMENTO' ? `/scout/${p.id}` : `/relatorio/${p.id}`} className="flex-1 min-w-0 hover:opacity-80">
                   <div className="font-semibold truncate">
                     {turmas.find((t) => t.id === p.turmaId)?.nome ?? 'Nosso time'}
                     {p.tipo === 'JOGO' ? ` vs ${p.adversarioNome ?? 'Adversário'}` : ' • Treino'}

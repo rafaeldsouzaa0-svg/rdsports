@@ -92,7 +92,7 @@ export default function Configuracoes() {
             {estagiario ? (
               <>
                 <SeloEstagiario />
-                <p className="text-sm mb-1">Conectado como <strong>{user.email}</strong>. Você vê só a(s) escola(s) liberada(s) pelo treinador e pode ajustar o inventário. O resto é só pra consulta.</p>
+                <p className="text-sm mb-1">Conectado como <strong>{user.email}</strong>. Você vê só a(s) escola(s) liberada(s) pelo treinador, pode fazer o scout dos jogos e ajustar o inventário. O resto é só pra consulta.</p>
               </>
             ) : (
               <p className="text-sm mb-1">Conectado como <strong>{user.email}</strong>. Seus dados estão sincronizados com todos os aparelhos logados nesta conta.</p>

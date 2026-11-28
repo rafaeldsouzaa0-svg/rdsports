@@ -90,7 +90,11 @@ async function getOrCreateCategoriaDaEquipe(ownerId: string, equipeId: string): 
 
 async function getOrCreateAdversarioTreino(ownerId: string): Promise<string> {
   if (adversarioTreinoId) return adversarioTreinoId
-  const { data: existente } = await supabase.from('adversarios').select('id').eq('owner_id', ownerId).eq('nome', 'Treino interno').maybeSingle()
+  // Já existem vários "Treino interno" repetidos na nuvem (achado em
+  // 28/11/2026): com `maybeSingle` isso dava erro, o app achava que não
+  // tinha nenhum e criava mais um. Agora usa sempre o mais antigo.
+  const { data: existentes } = await supabase.from('adversarios').select('id').eq('owner_id', ownerId).eq('nome', 'Treino interno').order('created_at').limit(1)
+  const existente = existentes?.[0]
   if (existente) { adversarioTreinoId = existente.id; return existente.id }
   const { data: criado, error } = await supabase.from('adversarios').insert({ owner_id: ownerId, nome: 'Treino interno' }).select('id').single()
   if (error || !criado) throw error ?? new Error('Falha ao criar adversário de treino')
@@ -114,20 +118,17 @@ async function getOrCreateAdversarioTreino(ownerId: string): Promise<string> {
 // (um upsert só por tabela); (2) atletas também vira um upsert em lote só;
 // (3) sets/rallies/eventos/substituições de TODAS as partidas são juntados
 // e enviados em 4 upserts em lote no final, em vez de um por registro.
-/** Envio do perfil Estagiário: SÓ o inventário das escolas liberadas, na
- *  conta do treinador (o banco confere a escola de cada item). */
-export async function pushInventarioEstagiario(donoId: string, itens: ItemInventario[]): Promise<void> {
-  if (!itens.length) return
-  await enviarTreinos(donoId, { sessoesTreino: [], bibliotecaExercicios: [], inventario: itens })
-}
-
 export async function pushAll(estado: {
   escolas: Escola[]; turmas: Turma[]; atletas: Atleta[]; adversarios: Adversario[]
   campeonatos: Campeonato[]; partidas: Partida[]; jogosAgendados: JogoAgendado[]; avaliacoes: AvaliacaoPeriodica[]
   sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas?: ChamadaTreino[]; inventario?: ItemInventario[]
-}): Promise<void> {
-  const ownerId = await getOwnerId()
+}, estagiario?: { donoId: string }): Promise<void> {
+  // Perfil Estagiário (28/11/2026): grava na conta do treinador e SÓ o que o
+  // estagiário pode mexer — inventário, scout (partidas) e jogos agendados
+  // das escolas liberadas. O banco confere a escola de cada linha.
+  const ownerId = estagiario ? estagiario.donoId : await getOwnerId()
   if (!ownerId) return
+  const soEstagiario = !!estagiario
 
   // Erros de envio (revisão Supabase, 21/11/2026): antes os erros dos upserts
   // eram ignorados em silêncio (foi assim que o bug das atletas passou 3
@@ -146,17 +147,19 @@ export async function pushAll(estado: {
   // Treinos e Biblioteca vão primeiro: são pequenos e não dependem de nada
   // do resto (11/11/2026). Se falharem, o resto ainda é enviado.
   try {
-    await enviarTreinos(ownerId, estado)
+    await enviarTreinos(ownerId, soEstagiario
+      ? { sessoesTreino: [], bibliotecaExercicios: [], inventario: estado.inventario }
+      : estado)
   } catch (e) {
     avisarErroSync('treinos', e as Error)
   }
 
-  if (estado.escolas.length) {
+  if (!soEstagiario && estado.escolas.length) {
     avisarErroSync('escolas', (await supabase.from('escolas').upsert(estado.escolas.map((e) => ({
       id: e.id, owner_id: ownerId, nome: e.nome, logo_url: e.logoUrl ?? null, created_at: e.createdAt, deleted_at: e.deletedAt ?? null,
     })))).error)
   }
-  if (estado.turmas.length) {
+  if (!soEstagiario && estado.turmas.length) {
     avisarErroSync('turmas', (await supabase.from('turmas').upsert(estado.turmas.map((t) => ({
       id: t.id, owner_id: ownerId, escola_id: t.escolaId, nome: t.nome,
       // Nível da turma (convocação, 11/11/2026) mora na coluna ano_serie.
@@ -164,12 +167,12 @@ export async function pushAll(estado: {
       created_at: t.createdAt, deleted_at: t.deletedAt ?? null,
     })))).error)
   }
-  if (estado.adversarios.length) {
+  if (!soEstagiario && estado.adversarios.length) {
     avisarErroSync('adversarios', (await supabase.from('adversarios').upsert(estado.adversarios.map((a) => ({
       id: a.id, owner_id: ownerId, nome: a.nome, logo_url: a.logoUrl ?? null, created_at: a.createdAt,
     })))).error)
   }
-  if (estado.campeonatos.length) {
+  if (!soEstagiario && estado.campeonatos.length) {
     avisarErroSync('campeonatos', (await supabase.from('campeonatos').upsert(estado.campeonatos.map((c) => ({
       id: c.id, owner_id: ownerId, nome: c.nome, created_at: c.createdAt,
     })))).error)
@@ -194,14 +197,14 @@ export async function pushAll(estado: {
     avisarErroSync('eventos_calendario', (await supabase.from('eventos_calendario').upsert(linhas)).error)
   }
 
-  if (estado.avaliacoes.length) {
+  if (!soEstagiario && estado.avaliacoes.length) {
     avisarErroSync('avaliacoes', (await supabase.from('avaliacoes').upsert(estado.avaliacoes.map((av) => ({
       id: av.id, owner_id: ownerId, atleta_id: av.atletaId, data: av.data,
       periodo: av.periodo, notas: av.notas, observacoes: av.observacoes ?? null,
     })))).error)
   }
 
-  if (estado.atletas.length) {
+  if (!soEstagiario && estado.atletas.length) {
     // Ver o comentário em atletaSync.ts: um único `null` em `posicao` fazia o
     // banco recusar o lote inteiro, e o erro era ignorado (bug 30/10–21/11/2026).
     const { error: erroAtletas } = await supabase.from('atletas').upsert(estado.atletas.map((a) => linhaAtletaNuvem(a, ownerId)))

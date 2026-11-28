@@ -17,7 +17,7 @@
 // Agora o `flush` dispara o envio de verdade (não só cancela o timer).
 import { useAuthStore } from './authStore'
 import { useStore } from './store'
-import { pullAll, pushAll, pushInventarioEstagiario } from './cloudSync'
+import { pullAll, pushAll } from './cloudSync'
 import { useSyncStatus } from './syncStatus'
 import { definirTravaEstagiario } from './store'
 import { usePerfil, descobrirPerfil, inventarioDoEstagiario, PERFIL_DONO, type PerfilAcesso } from './estagiario'
@@ -125,17 +125,22 @@ async function executarPush() {
     await puxarEMesclar()
     const s = useStore.getState()
     const perfil = perfilAtual()
-    if (perfil.papel === 'ESTAGIARIO') {
-      // Estagiário só manda o inventário das escolas liberadas.
-      if (perfil.donoId) await pushInventarioEstagiario(perfil.donoId, inventarioDoEstagiario(s.inventario ?? [], perfil.escolas))
-      useSyncStatus.getState().setStatus('sincronizado')
-      return
-    }
+    const estagiario = perfil.papel === 'ESTAGIARIO' && perfil.donoId ? { donoId: perfil.donoId } : undefined
+    if (perfil.papel === 'ESTAGIARIO' && !estagiario) return
+    // Estagiário: só turmas/partidas/jogos/inventário das escolas liberadas.
+    const turmasLiberadas = estagiario ? s.turmas.filter((t) => perfil.escolas.includes(t.escolaId)) : s.turmas
+    const idsTurmas = new Set(turmasLiberadas.map((t) => t.id))
     await pushAll({
       escolas: s.escolas, turmas: s.turmas, atletas: s.atletas, adversarios: s.adversarios,
       campeonatos: s.campeonatos, partidas: s.partidas, jogosAgendados: s.jogosAgendados, avaliacoes: s.avaliacoes,
       sessoesTreino: s.sessoesTreino, bibliotecaExercicios: s.bibliotecaExercicios, chamadas: s.chamadas ?? [], inventario: s.inventario ?? [],
-    })
+      ...(estagiario ? {
+        turmas: turmasLiberadas,
+        partidas: s.partidas.filter((p) => idsTurmas.has(p.turmaId)),
+        jogosAgendados: s.jogosAgendados.filter((j) => idsTurmas.has(j.turmaId)),
+        inventario: inventarioDoEstagiario(s.inventario ?? [], perfil.escolas),
+      } : {}),
+    }, estagiario)
     // Envio confirmado: as partidas enviadas deixam de ser "pendentes" (a
     // partir daqui a nuvem pode atualizá-las de novo). Se o envio falhou, o
     // pushAll lança erro e elas continuam protegidas (21/11/2026).

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { Users, Plus, Trash2, Dumbbell, CalendarPlus, CalendarDays, Pencil, MessageCircle, Copy } from 'lucide-react'
+import { Users, Plus, Trash2, Dumbbell, CalendarPlus, CalendarDays, Pencil, MessageCircle, Copy, PlayCircle } from 'lucide-react'
 import { useStore } from '../store'
 import { PageTitle, Card, Button, EmptyState, Field, BotaoVoltar } from '../components/ui'
 import ConvocacaoForm from '../components/ConvocacaoForm'
@@ -62,6 +62,23 @@ export default function TurmaDetalhe() {
     navigate(`/scout/${p.id}`)
   }
 
+  /** Estagiário não tem o Calendário: começa o scout do jogo agendado daqui
+   *  (igual ao "Iniciar scout" do Calendário, 28/11/2026). */
+  function iniciarScoutDoJogo(jogo: (typeof jogosAgendados)[number]) {
+    if (!confirm(`Começar o scout do jogo contra ${jogo.adversarioNome}?`)) return
+    const partida = criarPartida(jogo.turmaId, 'JOGO', jogo.formato ?? 'MELHOR_DE_5', {
+      adversarioId: jogo.adversarioId,
+      adversarioNome: jogo.adversarioNome,
+      campeonatoId: jogo.campeonatoId,
+      campeonato: jogo.campeonatoNome,
+      convocadas: jogo.convocadas,
+      data: jogo.data,
+      local: jogo.local,
+    })
+    deleteJogoAgendado(jogo.id)
+    navigate(`/scout/${partida.id}`)
+  }
+
   return (
     <div>
       <BotaoVoltar to={`/escolas/${turma.escolaId}`} label={escolas.find((e) => e.id === turma.escolaId)?.nome ?? 'Escola'} />
@@ -110,6 +127,11 @@ export default function TurmaDetalhe() {
                 <Button variant="danger" onClick={() => { if (confirm(`Excluir o jogo contra ${j.adversarioNome}?`)) deleteJogoAgendado(j.id) }} aria-label="Excluir jogo"><Trash2 size={16} /></Button>
                 </>}
               </div>
+              {estagiario && (
+                <Button variant="gold" className="w-full justify-center mt-2.5" style={{ minHeight: 48 }} onClick={() => iniciarScoutDoJogo(j)}>
+                  <PlayCircle size={18} /> Começar scout
+                </Button>
+              )}
               {/* Mandar a convocação pro coordenador (pedido 12/11/2026). */}
               <div className="flex gap-2 mt-2.5">
                 <button
@@ -130,6 +152,20 @@ export default function TurmaDetalhe() {
           ))}
         </div>
       </Card>
+
+      {estagiario && (
+        <Card className="mb-5">
+          <div className="font-bold text-sm mb-2 flex items-center gap-2"><Dumbbell size={18} /> Scout de treino</div>
+          <div className="flex gap-2 items-center">
+            <select className="rd-input flex-1" value={formato} onChange={(e) => setFormato(e.target.value as FormatoPartida)} aria-label="Formato do treino">
+              {FORMATOS_PARTIDA.map((f) => (
+                <option key={f.valor} value={f.valor}>{f.label}</option>
+              ))}
+            </select>
+            <Button onClick={iniciarTreino}><Dumbbell size={16} /> Treino</Button>
+          </div>
+        </Card>
+      )}
 
       {!estagiario && <>
       <ChamadaCard turmaId={turmaId} atletas={meusAtletas} />

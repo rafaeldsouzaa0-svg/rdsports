@@ -113,7 +113,7 @@ export default function Estagiarios() {
                 <ol className="list-decimal pl-4 space-y-0.5 text-[var(--rd-text-dim)]">
                   <li>O estagiário cria uma conta normal no app e confirma o e-mail.</li>
                   <li>Você cadastra aqui o e-mail dele e marca a escola.</li>
-                  <li>Ele abre o app e já vê só aquela escola: jogos e scout, estatísticas, perfil das atletas e o inventário (que ele pode ajustar).</li>
+                  <li>Ele abre o app e já vê só aquela escola: jogos, estatísticas e perfil das atletas. Ele pode fazer o scout ao vivo e ajustar o inventário.</li>
                 </ol>
               </div>
             </div>

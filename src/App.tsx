@@ -58,7 +58,7 @@ function SemAcesso() {
     <div className="rd-card p-6 text-center flex flex-col items-center gap-3 mt-6">
       <Lock size={28} className="opacity-60" />
       <p className="font-bold">Essa parte não está liberada pro seu perfil</p>
-      <p className="text-sm text-[var(--rd-text-dim)]">Como estagiário, você vê a escola, os jogos (scout), as estatísticas, o perfil das atletas e pode ajustar o inventário.</p>
+      <p className="text-sm text-[var(--rd-text-dim)]">Como estagiário, você vê a escola, as estatísticas e o perfil das atletas, faz o scout dos jogos e pode ajustar o inventário.</p>
       <Link to="/" className="rd-btn rd-btn-gold">Voltar pro Início</Link>
     </div>
   )

@@ -11,7 +11,8 @@
 --   (senão alguém poderia criar uma conta com o e-mail de outra pessoa).
 -- * As regras abaixo SÓ SOMAM leitura (SELECT) das linhas das escolas
 --   liberadas; as regras antigas do dono continuam iguais.
--- * Escrita: só no inventário das escolas liberadas (incluir/alterar; apagar
+-- * Escrita: inventário e scout (partidas/sets/lances) das escolas liberadas
+--   (incluir/alterar; apagar
 --   no app é marcar `deleted_at`, que é uma alteração).
 -- * A escola só conta se for MESMO do dono que liberou (ninguém consegue
 --   liberar escola de outra conta).
@@ -151,3 +152,111 @@ create policy estagiario_altera on public.inventario_itens for update to authent
     (dados->>'escolaId') in (select unnest(public.escolas_liberadas())::text)
     and owner_id = (select es.owner_id from public.escolas es where es.id::text = dados->>'escolaId')
   );
+
+-- ---------------------------------------------------------------------------
+-- Scout ao vivo pelo estagiário (Rafael, 28/11/2026 14h25: "Ele pode fazer o
+-- scout ao vivo sim"). Ele grava jogos/treinos das turmas das escolas
+-- liberadas, sempre na conta do dono da escola.
+-- ---------------------------------------------------------------------------
+
+-- Contas de treinador que liberaram alguma escola pra quem está logado.
+create or replace function public.donos_do_estagiario()
+returns setof uuid language sql stable security definer set search_path = '' as $$
+  select distinct s.owner_id from public.estagiarios s
+  where s.ativo and s.email = public.meu_email_confirmado() and cardinality(s.escolas) > 0
+$$;
+create or replace function public.dono_da_escola(p_escola uuid)
+returns uuid language sql stable security definer set search_path = '' as $$
+  select es.owner_id from public.escolas es where es.id = p_escola
+$$;
+create or replace function public.partida_da_escola_liberada(p_partida uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.partidas p where p.id = p_partida and p.escola_id = any (public.escolas_liberadas()))
+$$;
+create or replace function public.dono_da_partida(p_partida uuid)
+returns uuid language sql stable security definer set search_path = '' as $$
+  select p.owner_id from public.partidas p where p.id = p_partida
+$$;
+create or replace function public.partida_do_set(p_set uuid)
+returns uuid language sql stable security definer set search_path = '' as $$
+  select s.partida_id from public.sets_partida s where s.id = p_set
+$$;
+create or replace function public.partida_do_rally(p_rally uuid)
+returns uuid language sql stable security definer set search_path = '' as $$
+  select s.partida_id from public.rallies r join public.sets_partida s on s.id = r.set_id where r.id = p_rally
+$$;
+revoke all on function public.donos_do_estagiario(), public.dono_da_escola(uuid), public.partida_da_escola_liberada(uuid),
+  public.dono_da_partida(uuid), public.partida_do_set(uuid), public.partida_do_rally(uuid) from public, anon;
+grant execute on function public.donos_do_estagiario(), public.dono_da_escola(uuid), public.partida_da_escola_liberada(uuid),
+  public.dono_da_partida(uuid), public.partida_do_set(uuid), public.partida_do_rally(uuid) to authenticated;
+
+-- O que o envio da partida precisa achar (ou criar) na conta do dono:
+-- temporada do ano, equipe/categoria "espelho" da turma e o adversário
+-- "Treino interno".
+drop policy if exists estagiario_le on public.temporadas;
+create policy estagiario_le on public.temporadas for select to authenticated using (owner_id in (select public.donos_do_estagiario()));
+drop policy if exists estagiario_inclui on public.temporadas;
+create policy estagiario_inclui on public.temporadas for insert to authenticated with check (owner_id in (select public.donos_do_estagiario()));
+drop policy if exists estagiario_le_todos on public.adversarios;
+create policy estagiario_le_todos on public.adversarios for select to authenticated using (owner_id in (select public.donos_do_estagiario()));
+drop policy if exists estagiario_inclui on public.adversarios;
+create policy estagiario_inclui on public.adversarios for insert to authenticated with check (owner_id in (select public.donos_do_estagiario()));
+drop policy if exists estagiario_inclui on public.equipes;
+create policy estagiario_inclui on public.equipes for insert to authenticated
+  with check (escola_id in (select unnest(public.escolas_liberadas())) and owner_id = public.dono_da_escola(escola_id));
+drop policy if exists estagiario_le on public.categorias;
+create policy estagiario_le on public.categorias for select to authenticated using (equipe_id in (select public.equipes_liberadas()));
+drop policy if exists estagiario_inclui on public.categorias;
+create policy estagiario_inclui on public.categorias for insert to authenticated
+  with check (equipe_id in (select public.equipes_liberadas()) and owner_id in (select public.donos_do_estagiario()));
+
+-- Partida e scout.
+drop policy if exists estagiario_inclui on public.partidas;
+create policy estagiario_inclui on public.partidas for insert to authenticated
+  with check (escola_id in (select unnest(public.escolas_liberadas())) and owner_id = public.dono_da_escola(escola_id));
+drop policy if exists estagiario_altera on public.partidas;
+create policy estagiario_altera on public.partidas for update to authenticated
+  using (escola_id in (select unnest(public.escolas_liberadas())))
+  with check (escola_id in (select unnest(public.escolas_liberadas())) and owner_id = public.dono_da_escola(escola_id));
+
+drop policy if exists estagiario_inclui on public.sets_partida;
+create policy estagiario_inclui on public.sets_partida for insert to authenticated
+  with check (public.partida_da_escola_liberada(partida_id) and owner_id = public.dono_da_partida(partida_id));
+drop policy if exists estagiario_altera on public.sets_partida;
+create policy estagiario_altera on public.sets_partida for update to authenticated
+  using (partida_id in (select public.partidas_liberadas()))
+  with check (public.partida_da_escola_liberada(partida_id) and owner_id = public.dono_da_partida(partida_id));
+
+drop policy if exists estagiario_inclui on public.substituicoes;
+create policy estagiario_inclui on public.substituicoes for insert to authenticated
+  with check (public.partida_da_escola_liberada(partida_id) and owner_id = public.dono_da_partida(partida_id));
+drop policy if exists estagiario_altera on public.substituicoes;
+create policy estagiario_altera on public.substituicoes for update to authenticated
+  using (partida_id in (select public.partidas_liberadas()))
+  with check (public.partida_da_escola_liberada(partida_id) and owner_id = public.dono_da_partida(partida_id));
+
+drop policy if exists estagiario_inclui on public.rallies;
+create policy estagiario_inclui on public.rallies for insert to authenticated
+  with check (public.partida_da_escola_liberada(public.partida_do_set(set_id)) and owner_id = public.dono_da_partida(public.partida_do_set(set_id)));
+drop policy if exists estagiario_altera on public.rallies;
+create policy estagiario_altera on public.rallies for update to authenticated
+  using (set_id in (select public.sets_liberados()))
+  with check (public.partida_da_escola_liberada(public.partida_do_set(set_id)) and owner_id = public.dono_da_partida(public.partida_do_set(set_id)));
+
+drop policy if exists estagiario_inclui on public.rally_eventos;
+create policy estagiario_inclui on public.rally_eventos for insert to authenticated
+  with check (public.partida_da_escola_liberada(public.partida_do_rally(rally_id)) and owner_id = public.dono_da_partida(public.partida_do_rally(rally_id)));
+drop policy if exists estagiario_altera on public.rally_eventos;
+create policy estagiario_altera on public.rally_eventos for update to authenticated
+  using (rally_id in (select public.rallies_liberados()))
+  with check (public.partida_da_escola_liberada(public.partida_do_rally(rally_id)) and owner_id = public.dono_da_partida(public.partida_do_rally(rally_id)));
+
+-- Jogo agendado: ao começar o scout, o jogo sai da lista de agendados
+-- (marcado como apagado) — o estagiário precisa poder fazer isso.
+drop policy if exists estagiario_inclui on public.eventos_calendario;
+create policy estagiario_inclui on public.eventos_calendario for insert to authenticated
+  with check (equipe_id in (select public.equipes_liberadas()) and owner_id in (select public.donos_do_estagiario()));
+drop policy if exists estagiario_altera on public.eventos_calendario;
+create policy estagiario_altera on public.eventos_calendario for update to authenticated
+  using (equipe_id in (select public.equipes_liberadas()))
+  with check (equipe_id in (select public.equipes_liberadas()) and owner_id in (select public.donos_do_estagiario()));
