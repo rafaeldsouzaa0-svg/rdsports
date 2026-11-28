@@ -10,12 +10,15 @@ import { parseDataLocal, aproveitamento, formatDate, encontrarLogoAdversario } f
 import { normalizarPosicao } from '../types'
 import { agregarScoutAtleta, calcularRating } from '../rating'
 import { Link } from 'react-router-dom'
+import { usePerfil } from '../estagiario'
 
 // Visual "Álbum" (21/11/2026): cartões arredondados, etiquetas em pílula e as
 // atletas em destaque logo no Início. Tudo dentro de `.rd-album` (index.css).
 export default function Dashboard() {
   const { escolas, turmas, atletas, adversarios, partidas, jogosAgendados, sessoesTreino } = useStore()
   const turmasAtivas = turmas.filter((t) => !t.deletedAt)
+  const estagiario = usePerfil((s) => s.papel === 'ESTAGIARIO')
+  const nomeEstagiario = usePerfil((s) => s.nome)
 
   const partidasEmAndamento = partidas
     .filter((p) => p.status === 'EM_ANDAMENTO' && !p.deletedAt)
@@ -61,7 +64,7 @@ export default function Dashboard() {
   return (
     <div className="rd-album">
       <div className="mb-5">
-        <h1 className="text-2xl font-black tracking-tight">{saudacao}, professor</h1>
+        <h1 className="text-2xl font-black tracking-tight">{saudacao}, {estagiario ? (nomeEstagiario?.split(' ')[0] || 'estagiário') : 'professor'}</h1>
         <div className="flex flex-wrap gap-1.5 mt-2">
           {kpis.map((k) => (
             <span key={k.label} className={`rd-chip ${k.label === 'aproveitamento' ? 'rd-chip-gold' : ''}`}>
@@ -95,7 +98,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <ProximoJogoCard />
+      {!estagiario && <ProximoJogoCard />}
 
       {destaques.length > 0 && (
         <div className="mb-6">
@@ -115,7 +118,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {turmasAtivas.length > 0 && (
+      {!estagiario && turmasAtivas.length > 0 && (
         <div className="mb-6">
           {turmasAtivas.map((t) => (
             <SugestaoFocoCard key={t.id} turma={t} sessoesDaTurma={sessoesTreino.filter((s) => s.turmaId === t.id)} />

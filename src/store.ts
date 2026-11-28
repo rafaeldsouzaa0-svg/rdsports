@@ -12,6 +12,15 @@ import { repararPartidas } from './repararScout'
 import { QUADRO_SLOTS } from './types'
 import type { DadosNuvem } from './cloudSync'
 import type { BackupDados } from './backup'
+import { filtrarMudancaEstagiario } from './estagiario'
+
+/** Trava do perfil Estagiário (28/11/2026): ligada pelo syncManager quando a
+ *  conta logada é de estagiário. Com ela ligada, as ações do app só
+ *  conseguem mudar o inventário — o resto (escolas, turmas, atletas, jogos,
+ *  scout...) fica só leitura no aparelho. O que vem da nuvem (mesclar,
+ *  limpar) passa por fora da trava. */
+let travaEstagiario = false
+export function definirTravaEstagiario(ligada: boolean) { travaEstagiario = ligada }
 
 /** CORREÇÃO (pedido 30/10/2026 — bug real relatado pelo Henrique: "no meu
  *  celular não atualizou as coisas que tem no tablet"): antes, pra um id que
@@ -159,13 +168,26 @@ interface RDState {
    *  partidas enviadas (só das que não mudaram durante o envio). */
   marcarPartidasEnviadas: (enviadas: Partida[]) => void
   restaurarBackupCompleto: (dados: BackupDados) => void
+  /** Apaga os dados DESTE aparelho (não mexe na nuvem). Usado ao entrar/sair
+   *  do modo estagiário, pra um perfil nunca ver o que é do outro. */
+  limparDadosLocais: () => void
 }
 
 const carimbo = () => nowISO()
 
 export const useStore = create<RDState>()(
   persist(
-    (setState, get) => ({
+    (setLivre, get) => {
+      // `setState` = o usado pelas ações do app (passa pela trava do
+      // estagiário); `setLivre` = só pro que vem da nuvem / limpeza.
+      const setState: typeof setLivre = ((parcial: Parameters<typeof setLivre>[0]) => {
+        if (!travaEstagiario) return setLivre(parcial)
+        const valor = typeof parcial === 'function' ? parcial(get()) : parcial
+        if (!valor || valor === get()) return
+        const permitido = filtrarMudancaEstagiario(valor as unknown as Record<string, unknown>)
+        if (Object.keys(permitido).length) setLivre(permitido as Partial<RDState>)
+      }) as typeof setLivre
+      return {
       escolas: [],
       turmas: [],
       equipes: [],
@@ -322,7 +344,7 @@ export const useStore = create<RDState>()(
         // Só limpa a marca de quem não mudou DURANTE o envio (mesmo objeto que
         // foi enviado); o que mudou nesse meio tempo continua pendente.
         const foram = new Set(enviadas)
-        setState((s) => {
+        setLivre((s) => {
           if (!s.partidas.some((p) => p.pendenteEnvio && foram.has(p))) return s
           return { partidas: s.partidas.map((p) => (p.pendenteEnvio && foram.has(p) ? { ...p, pendenteEnvio: false } : p)) }
         })
@@ -498,13 +520,21 @@ export const useStore = create<RDState>()(
         // pra não disparar o `store.subscribe` (que agendaria um push à toa
         // a cada pull periódico, mesmo sem nenhuma mudança real).
         const mudouAlgo = (Object.keys(proximo) as (keyof typeof proximo)[]).some((k) => proximo[k] !== s[k])
-        if (mudouAlgo) setState(proximo)
+        if (mudouAlgo) setLivre(proximo)
       },
 
       // Restaurar um backup .json SUBSTITUI todos os dados do aparelho pelos
       // dados do arquivo (não mescla) — é o que faz sentido pra "voltar pra
       // como tava" depois de um problema. A tela que chama isso já confirma
       // com o usuário antes, porque os dados atuais são perdidos.
+      limparDadosLocais: () => {
+        setLivre({
+          escolas: [], turmas: [], equipes: [], categorias: [], atletas: [], adversarios: [], campeonatos: [],
+          partidas: [], horariosTreino: [], jogosAgendados: [], presencas: [], chamadas: [], inventario: [],
+          avaliacoes: [], sessoesTreino: [], bibliotecaExercicios: [],
+        })
+      },
+
       restaurarBackupCompleto: (dados) => {
         setState(() => ({
           escolas: dados.escolas,
@@ -525,7 +555,8 @@ export const useStore = create<RDState>()(
           bibliotecaExercicios: dados.bibliotecaExercicios ?? [],
         }))
       },
-    }),
+      }
+    },
     {
       name: 'rdsports-storage',
       storage: {

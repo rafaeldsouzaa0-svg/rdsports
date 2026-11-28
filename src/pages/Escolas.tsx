@@ -4,22 +4,24 @@ import { School, Plus, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
 import { PageTitle, Card, Button, EmptyState } from '../components/ui'
 import { LogoExibicao } from '../components/LogoUpload'
+import { useEhEstagiario } from '../estagiario'
 
 export default function Escolas() {
   const { escolas, turmas, addEscola, deleteEscola } = useStore()
   const [nome, setNome] = useState('')
+  const estagiario = useEhEstagiario()
   const visiveis = escolas.filter((e) => !e.deletedAt)
 
   return (
     <div>
-      <PageTitle icon={<School size={24} />} title="Escolas" subtitle={`${visiveis.length} cadastradas`} />
+      <PageTitle icon={<School size={24} />} title="Escolas" subtitle={estagiario ? 'Liberada(s) pra você' : `${visiveis.length} cadastradas`} />
 
-      <div className="flex gap-2 mb-4">
+      {!estagiario && <div className="flex gap-2 mb-4">
         <input className="rd-input" placeholder="Nome da escola" value={nome} onChange={(e) => setNome(e.target.value)} />
         <Button variant="gold" onClick={() => { if (nome.trim()) { addEscola(nome.trim()); setNome('') } }}>
           <Plus size={16} /> Adicionar
         </Button>
-      </div>
+      </div>}
 
       {visiveis.length === 0 ? (
         <EmptyState icon={<School size={40} />} text="Nenhuma escola cadastrada ainda." />
@@ -36,7 +38,7 @@ export default function Escolas() {
                   </div>
                 </div>
               </Link>
-              <Button variant="danger" onClick={() => { if (confirm(`Excluir a escola "${e.nome}"? Isso também esconde as turmas dela.`)) deleteEscola(e.id) }}><Trash2 size={16} /></Button>
+              {!estagiario && <Button variant="danger" onClick={() => { if (confirm(`Excluir a escola "${e.nome}"? Isso também esconde as turmas dela.`)) deleteEscola(e.id) }}><Trash2 size={16} /></Button>}
             </Card>
           ))}
         </div>

@@ -19,6 +19,60 @@ import { useAuthStore } from './authStore'
 import { useStore } from './store'
 import { pullAll, pushAll } from './cloudSync'
 import { useSyncStatus } from './syncStatus'
+import { definirTravaEstagiario } from './store'
+import { usePerfil, descobrirPerfil, inventarioDoEstagiario, PERFIL_DONO, type PerfilAcesso } from './estagiario'
+
+// --- Perfil Estagiário (28/11/2026) ---
+// Os dados guardados no aparelho são de UM perfil só: a conta do treinador
+// inteira, ou as escolas liberadas pra um estagiário. Quando o perfil muda
+// (outra conta, escolas liberadas mudaram, acesso tirado), o aparelho apaga a
+// cópia local e puxa de novo — assim o estagiário nunca fica com dados de uma
+// escola que não é mais dele. Os dados da nuvem não são tocados.
+const CHAVE_MODO = 'rdsports-modo-dados'
+
+function marcadorDoPerfil(p: PerfilAcesso): string {
+  return p.papel === 'ESTAGIARIO' ? `estagiario:${p.donoId}:${[...p.escolas].sort().join(',')}` : 'dono'
+}
+function lerMarcador(): string {
+  try { return localStorage.getItem(CHAVE_MODO) ?? 'dono' } catch { return 'dono' }
+}
+function gravarMarcador(m: string) {
+  try { localStorage.setItem(CHAVE_MODO, m) } catch { /* segue */ }
+}
+
+function esperarDadosDoAparelho(): Promise<void> {
+  const persist = useStore.persist
+  if (!persist || persist.hasHydrated()) return Promise.resolve()
+  return new Promise((ok) => { const parar = persist.onFinishHydration(() => { parar(); ok() }) })
+}
+
+async function aplicarPerfil(p: PerfilAcesso) {
+  await esperarDadosDoAparelho()
+  definirTravaEstagiario(p.papel === 'ESTAGIARIO')
+  const marcador = marcadorDoPerfil(p)
+  if (lerMarcador() !== marcador) {
+    aplicandoDaNuvem = true
+    try { useStore.getState().limparDadosLocais() } finally { aplicandoDaNuvem = false }
+    gravarMarcador(marcador)
+  }
+  usePerfil.getState().definir(p)
+}
+
+/** Pergunta ao banco qual é o perfil da conta. Sem resposta (offline),
+ *  continua com o perfil que o aparelho já tinha. */
+async function conferirPerfil() {
+  try {
+    const p = await descobrirPerfil()
+    if (p) await aplicarPerfil(p)
+  } catch (err) {
+    console.warn('[perfil] não deu pra conferir o perfil agora', err)
+  }
+}
+
+function perfilAtual(): PerfilAcesso {
+  const s = usePerfil.getState()
+  return { papel: s.papel, donoId: s.donoId, escolas: s.escolas, nome: s.nome }
+}
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
@@ -39,7 +93,8 @@ let aplicandoDaNuvem = false
 
 async function puxarEMesclar() {
   try {
-    const dados = await pullAll()
+    const perfil = perfilAtual()
+    const dados = await pullAll(perfil.papel === 'ESTAGIARIO' ? perfil.donoId : undefined)
     if (dados) {
       aplicandoDaNuvem = true
       try {
@@ -69,11 +124,23 @@ async function executarPush() {
     // nova.
     await puxarEMesclar()
     const s = useStore.getState()
+    const perfil = perfilAtual()
+    const estagiario = perfil.papel === 'ESTAGIARIO' && perfil.donoId ? { donoId: perfil.donoId } : undefined
+    if (perfil.papel === 'ESTAGIARIO' && !estagiario) return
+    // Estagiário: só turmas/partidas/jogos/inventário das escolas liberadas.
+    const turmasLiberadas = estagiario ? s.turmas.filter((t) => perfil.escolas.includes(t.escolaId)) : s.turmas
+    const idsTurmas = new Set(turmasLiberadas.map((t) => t.id))
     await pushAll({
       escolas: s.escolas, turmas: s.turmas, atletas: s.atletas, adversarios: s.adversarios,
       campeonatos: s.campeonatos, partidas: s.partidas, jogosAgendados: s.jogosAgendados, avaliacoes: s.avaliacoes,
       sessoesTreino: s.sessoesTreino, bibliotecaExercicios: s.bibliotecaExercicios, chamadas: s.chamadas ?? [], inventario: s.inventario ?? [],
-    })
+      ...(estagiario ? {
+        turmas: turmasLiberadas,
+        partidas: s.partidas.filter((p) => idsTurmas.has(p.turmaId)),
+        jogosAgendados: s.jogosAgendados.filter((j) => idsTurmas.has(j.turmaId)),
+        inventario: inventarioDoEstagiario(s.inventario ?? [], perfil.escolas),
+      } : {}),
+    }, estagiario)
     // Envio confirmado: as partidas enviadas deixam de ser "pendentes" (a
     // partir daqui a nuvem pode atualizá-las de novo). Se o envio falhou, o
     // pushAll lança erro e elas continuam protegidas (21/11/2026).
@@ -101,7 +168,14 @@ function agendarPush() {
   }, 3000)
 }
 
+async function sairDoPerfilEstagiario() {
+  // Saiu da conta de estagiário: apaga do aparelho os dados da escola.
+  if (lerMarcador() !== 'dono') await aplicarPerfil(PERFIL_DONO)
+  else { definirTravaEstagiario(false); usePerfil.getState().definir(PERFIL_DONO) }
+}
+
 function pararSync() {
+  void sairDoPerfilEstagiario()
   if (unsubscribeStore) { unsubscribeStore(); unsubscribeStore = null }
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
   if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null }
@@ -109,10 +183,13 @@ function pararSync() {
 }
 
 async function iniciarSync() {
+  await conferirPerfil()
   await puxarEMesclar()
   useSyncStatus.getState().setStatus('sincronizado')
   unsubscribeStore = useStore.subscribe(() => { if (!aplicandoDaNuvem) agendarPush() })
-  pollTimer = setInterval(puxarEMesclar, 25000)
+  // A cada ciclo também confere o perfil: se o treinador tirar o acesso ou
+  // mudar as escolas liberadas, o aparelho do estagiário acompanha.
+  pollTimer = setInterval(async () => { await conferirPerfil(); await puxarEMesclar() }, 25000)
 
   // Dispara o envio de verdade (não só cancela o timer) quando o app vai pra
   // segundo plano ou a aba fecha — assim a última marcação do scout não fica
@@ -131,6 +208,8 @@ async function iniciarSync() {
 }
 
 export function initSyncManager() {
+  // Abre já com a trava do perfil guardado (vale também sem internet).
+  definirTravaEstagiario(usePerfil.getState().papel === 'ESTAGIARIO')
   useAuthStore.getState().init()
   useAuthStore.subscribe((state) => {
     const logado = !!state.user

@@ -4,6 +4,7 @@ import { Trophy, Pencil, Trash2, X, Check } from 'lucide-react'
 import { useStore } from '../store'
 import { PageTitle, Card, Button, EmptyState, Field } from '../components/ui'
 import { LogoExibicao } from '../components/LogoUpload'
+import { useEhEstagiario } from '../estagiario'
 import { encontrarLogoAdversario } from '../utils'
 import { FORMATOS_PARTIDA } from '../types'
 import type { FormatoPartida, Partida } from '../types'
@@ -60,6 +61,7 @@ function EdicaoPartida({ partida, onFechar }: { partida: Partida; onFechar: () =
 
 export default function Historico() {
   const { partidas, excluirPartida, turmas, adversarios } = useStore()
+  const estagiario = useEhEstagiario()
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const lista = partidas.filter((p) => !p.deletedAt).sort((a, b) => b.data.localeCompare(a.data))
 
@@ -71,7 +73,7 @@ export default function Historico() {
 
   return (
     <div>
-      <PageTitle icon={<Trophy size={22} />} title="Histórico" subtitle={`${lista.length} registro(s)`} />
+      <PageTitle icon={<Trophy size={22} />} title={estagiario ? 'Jogos e scout' : 'Histórico'} subtitle={`${lista.length} registro(s)`} />
       {lista.length === 0 ? (
         <EmptyState icon={<Trophy size={40} />} text="Nenhum jogo ou treino registrado ainda." />
       ) : (
@@ -95,14 +97,14 @@ export default function Historico() {
                   <div className="text-xs text-[var(--rd-text-dim)]">{p.data}{p.local ? ` • ${p.local}` : ''}</div>
                 </Link>
                 <span className="text-sm font-semibold">{p.setsGanhosCasa} × {p.setsGanhosAdversario}</span>
-                <span className="flex gap-1">
+                {!estagiario && <span className="flex gap-1">
                   <button className="rd-btn !p-2" title="Editar" onClick={() => setEditandoId(p.id)}>
                     <Pencil size={14} />
                   </button>
                   <button className="rd-btn !p-2 rd-btn-danger" title="Excluir" onClick={() => excluir(p)}>
                     <Trash2 size={14} />
                   </button>
-                </span>
+                </span>}
               </Card>
             )
           ))}

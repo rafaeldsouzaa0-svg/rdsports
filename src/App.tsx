@@ -2,6 +2,9 @@ import { lazy, Suspense, useEffect } from 'react'
 import { HashRouter, Routes, Route, useLocation, matchPath } from 'react-router-dom'
 import { SidebarNav, TopoMobile } from './components/Nav'
 import { initSyncManager } from './syncManager'
+import { usePerfil, rotaPermitidaEstagiario } from './estagiario'
+import { Lock } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 // Cada tela é carregada só quando é aberta (code-splitting), pra o app abrir
 // mais rápido no celular. O service worker (PWA) continua guardando todas as
@@ -26,6 +29,7 @@ const ModoBanco = lazy(() => import('./pages/ModoBanco'))
 const Inventario = lazy(() => import('./pages/Inventario'))
 const RelatorioAdversario = lazy(() => import('./pages/RelatorioAdversario'))
 const RegistrarTreino = lazy(() => import('./pages/RegistrarTreino'))
+const Estagiarios = lazy(() => import('./pages/Estagiarios'))
 const Login = lazy(() => import('./pages/auth/Login'))
 const Cadastro = lazy(() => import('./pages/auth/Cadastro'))
 const RecuperarSenha = lazy(() => import('./pages/auth/RecuperarSenha'))
@@ -48,8 +52,22 @@ function Carregando() {
  *  (rotas /atleta/*) fica FORA desse layout de propósito: é uma área pública,
  *  sem login de treinador, acessada pela própria atleta — não deve mostrar a
  *  navegação de escolas/turmas do treinador nem nada relacionado a ela. */
+/** Tela mostrada quando o estagiário tenta abrir algo que não foi liberado. */
+function SemAcesso() {
+  return (
+    <div className="rd-card p-6 text-center flex flex-col items-center gap-3 mt-6">
+      <Lock size={28} className="opacity-60" />
+      <p className="font-bold">Essa parte não está liberada pro seu perfil</p>
+      <p className="text-sm text-[var(--rd-text-dim)]">Como estagiário, você vê a escola, as estatísticas e o perfil das atletas, faz o scout dos jogos e pode ajustar o inventário.</p>
+      <Link to="/" className="rd-btn rd-btn-gold">Voltar pro Início</Link>
+    </div>
+  )
+}
+
 function LayoutTreinador() {
   const location = useLocation()
+  const ehEstagiario = usePerfil((s) => s.papel === 'ESTAGIARIO')
+  const bloqueada = ehEstagiario && !rotaPermitidaEstagiario(location.pathname)
   // Scout ao vivo (pedido 30/10/2026: "deixar em tela cheia"): esconde a
   // navegação lateral/inferior nessa tela só, pra sobrar mais espaço pros
   // botões do jogo — a navegação continua acessível pelo menu (☰) dentro da
@@ -63,6 +81,7 @@ function LayoutTreinador() {
         {!telaCheia && <TopoMobile />}
         <main className={telaCheia ? 'flex-1 w-full p-3 pb-6' : 'flex-1 p-4 pb-6 max-w-5xl mx-auto w-full'}>
         <Suspense fallback={<Carregando />}>
+        {bloqueada ? <SemAcesso /> : (
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/escolas" element={<Escolas />} />
@@ -89,7 +108,9 @@ function LayoutTreinador() {
           <Route path="/auth/cadastro" element={<Cadastro />} />
           <Route path="/auth/recuperar-senha" element={<RecuperarSenha />} />
           <Route path="/auth/redefinir-senha" element={<RedefinirSenha />} />
+          <Route path="/estagiarios" element={<Estagiarios />} />
         </Routes>
+        )}
         </Suspense>
         </main>
       </div>
