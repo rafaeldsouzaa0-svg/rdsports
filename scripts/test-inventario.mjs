@@ -1,6 +1,6 @@
 // Inventário da escola (pedido 28/11/2026).
 import assert from 'node:assert'
-import { situacaoValidade, diasParaVencer, problemasDoItem, resumoInventario, itensDaEscola, textoReposicao, faltaQuantidade } from '../src/inventario.ts'
+import { situacaoValidade, diasParaVencer, problemasDoItem, resumoInventario, itensDaEscola, textoReposicao, textoInventario, faltaQuantidade } from '../src/inventario.ts'
 import { paraLinha, daLinha } from '../src/syncTreinos.ts'
 import { lerArquivoBackup, montarArquivoBackup } from '../src/backup.ts'
 
@@ -49,6 +49,19 @@ check('Texto de reposição tem as duas partes', texto.includes('*Materiais de q
 check('Texto mostra o vencido com a data', texto.includes('Spray de gelo: vencido (validade 01/10/2026)'))
 check('Texto não lista o que está ok', !texto.includes('Gaze') && !texto.includes('Antenas'))
 check('Tudo em ordem', textoReposicao([itens[2]], 'e1', 'Colégio X', hoje).includes('Tudo em ordem'))
+
+// Compartilhar TUDO (28/11/2026): todos os itens, das duas categorias
+{
+  const t = textoInventario(itens, 'e1', 'Colégio X', hoje)
+  check('Inventário completo: tem as duas categorias com contagem', t.includes('Materiais de quadra* (3)') && t.includes('Kit médico* (4)'))
+  check('Inventário completo: itens ok também aparecem (com ✅)', t.includes('✅ Gaze: 10 · bom · validade 01/06/2027') && t.includes('✅ Antenas: 2 · bom'))
+  check('Inventário completo: problema vem com ⚠️ e motivo', t.includes('⚠️ Spray de gelo: 1 · bom · validade 01/10/2026 — vencido') && t.includes('⚠️ Bolas: 6 de 10 · bom — faltam 4'))
+  check('Inventário completo: não repete "faltando" do estado', t.includes('⚠️ Luvas: 0 · faltando') && !t.includes('faltando — faltando'))
+  check('Inventário completo: apagado e outra escola ficam de fora', !t.includes('Cones') && (t.match(/Bolas/g) || []).length === 1)
+  check('Inventário completo: resumo no fim', t.includes('5 de 7 item(ns) precisam de atenção'))
+  const vazio = textoInventario([], 'e1', 'Colégio X', hoje)
+  check('Inventário vazio: avisa nas duas categorias', (vazio.match(/nenhum item cadastrado/g) || []).length === 2)
+}
 
 // Ida e volta pela nuvem (mesmo esquema das chamadas)
 {

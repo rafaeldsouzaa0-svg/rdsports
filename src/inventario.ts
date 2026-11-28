@@ -76,6 +76,31 @@ function dataBR(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 }
 
+/** Inventário COMPLETO pronto pra mandar no WhatsApp (pedido 28/11/2026:
+ *  "compartilhar tudo, não só o que está faltando"). Todos os itens da quadra
+ *  e do kit médico, com quantidade, estado e validade; o que tem problema vem
+ *  marcado com ⚠️ e o motivo. No fim, um resumo do que precisa de atenção. */
+export function textoInventario(itens: ItemInventario[], escolaId: string, escolaNome: string, hoje: string): string {
+  const linhas: string[] = [`🧰 *Inventário — ${escolaNome}*`, `_Atualizado em ${dataBR(hoje)}_`]
+  let total = 0, comProblema = 0
+  for (const cat of ['QUADRA', 'MEDICO'] as CategoriaInventario[]) {
+    const lista = itensDaEscola(itens, escolaId, cat)
+    linhas.push('', `*${cat === 'QUADRA' ? '🏐' : '🩹'} ${LABEL_CATEGORIA[cat]}* (${lista.length})`)
+    if (!lista.length) { linhas.push('— nenhum item cadastrado'); continue }
+    for (const i of lista) {
+      total += 1
+      const problemas = problemasDoItem(i, hoje)
+      if (problemas.length) comProblema += 1
+      const partes = [`${i.quantidade}${i.quantidadeIdeal ? ` de ${i.quantidadeIdeal}` : ''}`, LABEL_ESTADO[i.estado].toLowerCase()]
+      if (i.validade && situacaoValidade(i, hoje) !== 'SEM_VALIDADE') partes.push(`validade ${dataBR(i.validade)}`)
+      const extra = problemas.filter((p) => !(i.estado === 'FALTANDO' && p === 'faltando') && !(i.estado === 'RUIM' && p === 'em mau estado'))
+      linhas.push(`${problemas.length ? '⚠️' : '✅'} ${i.nome}: ${partes.join(' · ')}${extra.length ? ` — ${extra.join(', ')}` : ''}${i.observacao ? ` (${i.observacao})` : ''}`)
+    }
+  }
+  linhas.push('', comProblema ? `*${comProblema} de ${total} item(ns) precisam de atenção* ⚠️` : `*Tudo em ordem* ✅ (${total} itens)`)
+  return linhas.join('\n')
+}
+
 /** Lista do que precisa trocar/comprar, pronta pra mandar no WhatsApp. */
 export function textoReposicao(itens: ItemInventario[], escolaId: string, escolaNome: string, hoje: string): string {
   const linhas: string[] = [`🧰 *Reposição de materiais — ${escolaNome}*`]

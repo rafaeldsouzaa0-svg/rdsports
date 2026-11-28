@@ -6,7 +6,7 @@ import { Package, Plus, Minus, X, Trash2, Copy, Send, AlertTriangle, CheckCircle
 import { useStore } from '../store'
 import { PageTitle, Card, EmptyState, BotaoVoltar } from '../components/ui'
 import {
-  LABEL_ESTADO, ESTADOS, SUGESTOES, itensDaEscola, problemasDoItem, resumoInventario, situacaoValidade, textoReposicao, diasParaVencer,
+  LABEL_ESTADO, ESTADOS, SUGESTOES, itensDaEscola, problemasDoItem, resumoInventario, situacaoValidade, textoInventario, diasParaVencer,
 } from '../inventario'
 import { linkWhatsApp } from '../convocacao'
 import { isoDia } from '../utils'
@@ -173,7 +173,7 @@ export default function Inventario() {
   const nomesExistentes = new Set(lista.map((i) => i.nome.trim().toLowerCase()))
 
   if (!escola || !escolaId) return <p>Escola não encontrada.</p>
-  const texto = textoReposicao(todos, escolaId, escola.nome, hoje)
+  const texto = textoInventario(todos, escolaId, escola.nome, hoje)
 
   function salvar(r: Rascunho) {
     const dados = {
@@ -201,17 +201,18 @@ export default function Inventario() {
           ) : (
             <>
               <div className="flex items-center gap-2 text-sm font-bold mb-2"><AlertTriangle size={18} style={{ color: 'var(--rd-erro)' }} /> {resumo.comProblema} item(ns) precisam de atenção</div>
-              <div className="flex flex-wrap gap-1.5 text-xs mb-3">
+              <div className="flex flex-wrap gap-1.5 text-xs">
                 {resumo.vencidos > 0 && <span className="px-2 py-1 rounded-full font-bold" style={{ background: 'rgba(231,76,60,.15)', color: 'var(--rd-erro)' }}>{resumo.vencidos} vencido(s)</span>}
                 {resumo.venceLogo > 0 && <span className="px-2 py-1 rounded-full font-bold" style={{ background: 'rgba(230,126,34,.15)', color: '#e67e22' }}>{resumo.venceLogo} vence(m) em até 30 dias</span>}
                 {resumo.ruinsOuFaltando > 0 && <span className="px-2 py-1 rounded-full font-bold" style={{ background: 'rgba(231,76,60,.15)', color: 'var(--rd-erro)' }}>{resumo.ruinsOuFaltando} ruim/faltando</span>}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button className="rd-btn text-xs" style={{ minHeight: 44 }} onClick={copiar}><Copy size={15} /> {copiado ? 'Copiado!' : 'Copiar reposição'}</button>
-                <button className="rd-btn text-xs" style={{ minHeight: 44, background: '#25D366', borderColor: '#25D366', color: '#fff' }} onClick={() => window.open(linkWhatsApp(texto), '_blank')}><Send size={15} /> WhatsApp</button>
-              </div>
             </>
           )}
+          <div className="grid grid-cols-2 gap-2 mt-3">
+            <button className="rd-btn text-xs" style={{ minHeight: 44 }} onClick={copiar}><Copy size={15} /> {copiado ? 'Copiado!' : 'Copiar tudo'}</button>
+            <button className="rd-btn text-xs" style={{ minHeight: 44, background: '#25D366', borderColor: '#25D366', color: '#fff' }} onClick={() => window.open(linkWhatsApp(texto), '_blank')}><Send size={15} /> Enviar no WhatsApp</button>
+          </div>
+          <p className="text-[11px] text-[var(--rd-text-dim)] mt-2">Manda o inventário inteiro (quadra e kit médico), com ⚠️ no que precisa de atenção.</p>
         </Card>
       )}
 
