@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { HashRouter, Routes, Route, useLocation, matchPath } from 'react-router-dom'
+import { HashRouter, Routes, Route, useLocation, matchPath, Navigate } from 'react-router-dom'
 import { SidebarNav, TopoMobile } from './components/Nav'
 import { initSyncManager } from './syncManager'
-import { usePerfil, rotaPermitidaEstagiario } from './estagiario'
-import { Lock } from 'lucide-react'
+import { usePerfil, rotaPermitidaEstagiario, perfilConhecido } from './estagiario'
+import { useAuthStore } from './authStore'
+import { useStore } from './store'
+import { Lock, Volleyball } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 // Cada tela é carregada só quando é aberta (code-splitting), pra o app abrir
@@ -36,6 +38,7 @@ const RecuperarSenha = lazy(() => import('./pages/auth/RecuperarSenha'))
 const RedefinirSenha = lazy(() => import('./pages/auth/RedefinirSenha'))
 const AtletaEntrar = lazy(() => import('./pages/atleta/Entrar'))
 const AtletaPainel = lazy(() => import('./pages/atleta/Painel'))
+const Aguardando = lazy(() => import('./pages/auth/Aguardando'))
 
 /** Mostrado por um instante enquanto a tela é carregada pela primeira vez. */
 function Carregando() {
@@ -64,7 +67,63 @@ function SemAcesso() {
   )
 }
 
+/** Tela sem menu, com a marca no topo: login, criar conta, conferindo a
+ *  conta e aguardando o treinador aceitar. */
+function TelaEntrada({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <header className="flex items-center justify-center gap-2 pt-10 pb-4">
+        <Volleyball size={30} className="rd-accent-text" />
+        <span className="font-black text-2xl tracking-tight">RDSports</span>
+      </header>
+      <main className="flex-1 p-4 pb-8 w-full max-w-md mx-auto">
+        <Suspense fallback={<Carregando />}>{children}</Suspense>
+      </main>
+    </div>
+  )
+}
+
+/** Porta de entrada (pedido 28/11/2026 14h36: "logo que eu clico no link eu
+ *  quero que abra em uma página para login"): sem conta logada, o app só
+ *  mostra as telas de entrar/criar conta — nunca o Início vazio. Conta nova
+ *  que ainda não foi aceita pelo treinador fica em "Aguardando". */
 function LayoutTreinador() {
+  const location = useLocation()
+  const { user, carregando } = useAuthStore()
+  const perfil = usePerfil()
+  const temDados = useStore((s) => s.escolas.length > 0)
+  const rotaAuth = location.pathname.startsWith('/auth/')
+
+  if (carregando) return <TelaEntrada><Carregando /></TelaEntrada>
+  if (!user) {
+    if (!rotaAuth) return <Navigate to="/auth/login" replace />
+    return (
+      <TelaEntrada>
+        <Routes>
+          <Route path="/auth/login" element={<Login />} />
+          <Route path="/auth/cadastro" element={<Cadastro />} />
+          <Route path="/auth/recuperar-senha" element={<RecuperarSenha />} />
+          <Route path="/auth/redefinir-senha" element={<RedefinirSenha />} />
+          <Route path="*" element={<Navigate to="/auth/login" replace />} />
+        </Routes>
+      </TelaEntrada>
+    )
+  }
+  if (location.pathname === '/auth/redefinir-senha') return <TelaEntrada><RedefinirSenha /></TelaEntrada>
+  if (!perfilConhecido(perfil, user.id, temDados)) {
+    return (
+      <TelaEntrada>
+        <Carregando />
+        <p className="text-center text-sm text-[var(--rd-text-dim)]">Conferindo sua conta… (no primeiro acesso precisa de internet)</p>
+      </TelaEntrada>
+    )
+  }
+  if (perfil.papel === 'AGUARDANDO') return <TelaEntrada><Aguardando /></TelaEntrada>
+  if (rotaAuth) return <Navigate to="/" replace />
+  return <LayoutApp />
+}
+
+function LayoutApp() {
   const location = useLocation()
   const ehEstagiario = usePerfil((s) => s.papel === 'ESTAGIARIO')
   const bloqueada = ehEstagiario && !rotaPermitidaEstagiario(location.pathname)
@@ -104,10 +163,6 @@ function LayoutTreinador() {
           <Route path="/banco" element={<ModoBanco />} />
           <Route path="/banco/:id" element={<ModoBanco />} />
           <Route path="/adversario" element={<RelatorioAdversario />} />
-          <Route path="/auth/login" element={<Login />} />
-          <Route path="/auth/cadastro" element={<Cadastro />} />
-          <Route path="/auth/recuperar-senha" element={<RecuperarSenha />} />
-          <Route path="/auth/redefinir-senha" element={<RedefinirSenha />} />
           <Route path="/estagiarios" element={<Estagiarios />} />
         </Routes>
         )}

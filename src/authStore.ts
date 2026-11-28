@@ -10,7 +10,7 @@ interface AuthState {
 
   init: () => void
   entrar: (email: string, senha: string) => Promise<{ ok: boolean; erro?: string }>
-  cadastrar: (email: string, senha: string) => Promise<{ ok: boolean; erro?: string }>
+  cadastrar: (email: string, senha: string, nome?: string) => Promise<{ ok: boolean; erro?: string }>
   recuperarSenha: (email: string) => Promise<{ ok: boolean; erro?: string }>
   redefinirSenha: (novaSenha: string) => Promise<{ ok: boolean; erro?: string }>
   sair: () => Promise<void>
@@ -19,6 +19,9 @@ interface AuthState {
 function traduzErro(msg: string): string {
   if (msg.includes('email rate limit') || msg.includes('rate limit')) {
     return 'Muitos e-mails enviados em pouco tempo — aguarde alguns minutos e tente de novo.'
+  }
+  if (msg.includes('Email not confirmed')) {
+    return 'Confirme seu e-mail antes de entrar (abra o link que chegou na sua caixa de entrada).'
   }
   if (msg.includes('Invalid login credentials')) {
     return 'E-mail ou senha incorretos.'
@@ -53,11 +56,11 @@ export const useAuthStore = create<AuthState>()((setState) => ({
     return { ok: true }
   },
 
-  cadastrar: async (email, senha) => {
+  cadastrar: async (email, senha, nome) => {
     const { error } = await supabase.auth.signUp({
       email,
       password: senha,
-      options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}#/auth/login` },
+      options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}#/auth/login`, data: nome ? { nome } : undefined },
     })
     if (error) return { ok: false, erro: traduzErro(error.message) }
     return { ok: true }

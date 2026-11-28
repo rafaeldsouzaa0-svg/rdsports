@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Settings, Cloud, LogOut, RefreshCw, Trash2, Download, Upload, Shield, UserCog, ChevronRight } from 'lucide-react'
-import { usePerfil } from '../estagiario'
+import { usePerfil, usePedidosPendentes } from '../estagiario'
 import { SeloEstagiario } from '../components/Nav'
 import { PageTitle, Card, Button, IndicadorSync } from '../components/ui'
 import { LogoUpload } from '../components/LogoUpload'
@@ -22,6 +22,7 @@ export default function Configuracoes() {
   const inputRestaurarRef = useRef<HTMLInputElement>(null)
   const perfil = usePerfil()
   const estagiario = perfil.papel === 'ESTAGIARIO'
+  const pedidosPendentes = usePedidosPendentes()
 
   function baixarBackupCompleto() {
     const s = useStore.getState()
@@ -131,7 +132,11 @@ export default function Configuracoes() {
           <UserCog size={22} className="rd-accent-text shrink-0" />
           <span className="flex-1 min-w-0">
             <span className="block font-bold">Estagiários</span>
-            <span className="block text-xs text-[var(--rd-text-dim)]">Libere a escola de cada estagiário/auxiliar</span>
+            <span className="block text-xs text-[var(--rd-text-dim)]">
+              {pedidosPendentes > 0
+                ? <span className="rd-accent-text font-bold">{pedidosPendentes} aguardando você aceitar</span>
+                : 'Libere a escola de cada estagiário/auxiliar'}
+            </span>
           </span>
           <ChevronRight size={18} className="text-[var(--rd-text-dim)]" />
         </Link>

@@ -6,6 +6,7 @@ import { PageTitle, Card, Button, Field, BotaoVoltar } from '../../components/ui
 
 export default function Cadastro() {
   const { cadastrar } = useAuthStore()
+  const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<string | null>(null)
@@ -16,7 +17,7 @@ export default function Cadastro() {
     e.preventDefault()
     setErro(null)
     setCarregando(true)
-    const r = await cadastrar(email, senha)
+    const r = await cadastrar(email, senha, nome.trim() || undefined)
     setCarregando(false)
     if (!r.ok) { setErro(r.erro ?? 'Erro ao cadastrar.'); return }
     setSucesso(true)
@@ -25,12 +26,20 @@ export default function Cadastro() {
   return (
     <div className="max-w-md mx-auto">
       <BotaoVoltar to="/auth/login" label="Login" />
-      <PageTitle icon={<Cloud size={22} />} title="Criar conta na nuvem" />
+      <PageTitle icon={<Cloud size={22} />} title="Criar conta" />
       <Card>
         {sucesso ? (
-          <p className="text-sm">Conta criada! Verifique seu e-mail pra confirmar antes de entrar.</p>
+          <div className="text-sm space-y-2">
+            <p className="font-bold">Conta criada! ✓</p>
+            <p>1. Abra o e-mail que mandamos e toque no link pra confirmar.</p>
+            <p>2. Entre no app com seu e-mail e senha.</p>
+            <p>3. Aguarde o treinador aceitar o seu acesso — o app abre sozinho depois disso.</p>
+          </div>
         ) : (
           <form onSubmit={onSubmit}>
+            <Field label="Seu nome">
+              <input className="rd-input" required value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: João Pedro" />
+            </Field>
             <Field label="E-mail">
               <input className="rd-input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
@@ -38,7 +47,7 @@ export default function Cadastro() {
               <input className="rd-input" type="password" required minLength={6} value={senha} onChange={(e) => setSenha(e.target.value)} />
             </Field>
             {erro && <p className="text-sm text-red-500 mb-3">{erro}</p>}
-            <Button variant="gold" type="submit" disabled={carregando}>{carregando ? 'Criando…' : 'Criar conta'}</Button>
+            <Button variant="gold" type="submit" className="w-full justify-center" style={{ minHeight: 48 }} disabled={carregando}>{carregando ? 'Criando…' : 'Criar conta'}</Button>
           </form>
         )}
         <Link to="/auth/login" className="inline-block mt-4 text-sm text-[var(--rd-text-dim)] underline">Já tenho conta — entrar</Link>
