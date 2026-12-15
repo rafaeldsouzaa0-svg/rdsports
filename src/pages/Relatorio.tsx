@@ -5,7 +5,7 @@ import { Card, EmptyState, BotaoVoltar } from '../components/ui'
 import { LogoExibicao } from '../components/LogoUpload'
 import LancesVideo from '../components/LancesVideo'
 import { encontrarLogoAdversario } from '../utils'
-import { Trophy, Users, Volleyball, Download, Printer, ShieldAlert, Target, MapPin, ArrowLeftRight, ListOrdered, BarChart3, Repeat, Flame, Crosshair, Swords, Sparkles, Copy, Check } from 'lucide-react'
+import { Trophy, Users, Volleyball, Download, Printer, ShieldAlert, Target, MapPin, ArrowLeftRight, ListOrdered, BarChart3, Repeat, Flame, Crosshair, Swords, Sparkles, Copy, Check, Pencil } from 'lucide-react'
 import {
   resumoFormato, scoutPorAtleta, scoutEquipe, erroPorFundamentoAdversario, pontosPorFundamentoAdversario, FUNDAMENTOS_SCOUT, LABEL_FUNDAMENTO,
   porFundamentoVazio, linhaVazia, analisePorPosicaoPartida, listaSubstituicoesDetalhada, pontoAPontoDoSet, eficienciaGeralEquipe,
@@ -17,6 +17,8 @@ import MapaZonas from '../components/MapaZonas'
 import { resumoPlacarSet } from '../analiseAvancada'
 import { gerarHtmlRelatorioPartida, gerarHtmlRelatorioAtleta, baixarHtml, abrirParaImprimir, slugify } from '../htmlReport'
 import type { Partida, SetPartida, Atleta } from '../types'
+import LancarResultado from '../components/LancarResultado'
+import { ehResultadoSemScout } from '../resultadoManual'
 
 const ROMANO = ['I', 'II', 'III', 'IV', 'V', 'VI']
 
@@ -619,7 +621,10 @@ export default function Relatorio() {
   const { partidas, atletas, adversarios } = useStore()
   const partida = partidas.find((p) => p.id === id)
   const [aba, setAba] = useState<'geral' | number>('geral')
+  const [corrigindo, setCorrigindo] = useState(false)
   if (!partida) return <p>Partida não encontrada.</p>
+  // Resultado lançado à mão, sem lances (15/12/2026): mostra só o placar.
+  const semScout = ehResultadoSemScout(partida)
 
   const setsParaExibir = aba === 'geral' ? partida.setsPartida : partida.setsPartida.filter((s) => s.numero === aba)
   const rotuloRecorte = aba === 'geral' ? 'Todos os sets' : `Set ${aba}`
@@ -672,6 +677,20 @@ export default function Relatorio() {
         </div>
       </Card>
 
+      {semScout && (
+        <Card className="mb-5">
+          <div className="text-sm font-bold mb-1">Resultado lançado sem scout</div>
+          <p className="text-xs text-[var(--rd-text-dim)] mb-3">
+            Esse jogo tem só o placar dos sets. Ele conta nas vitórias, derrotas e no retrospecto contra {partida.adversarioNome ?? 'o adversário'}, mas não tem estatísticas de atletas.
+          </p>
+          <button className="rd-btn text-sm w-full justify-center" style={{ minHeight: 44 }} onClick={() => setCorrigindo(true)}>
+            <Pencil size={16} /> Corrigir placar
+          </button>
+        </Card>
+      )}
+      {semScout && <SecaoConfrontoDireto partida={partida} partidas={partidas} />}
+      {corrigindo && <LancarResultado partida={partida} onFechar={() => setCorrigindo(false)} />}
+      {!semScout && <>
       <SecaoResumoAutomatico partida={partida} atletas={atletas} />
 
       <SecaoConfrontoDireto partida={partida} partidas={partidas} />
@@ -728,6 +747,7 @@ export default function Relatorio() {
         partida={partida}
         rotuloRecorte={rotuloRecorte}
       />
+      </>}
 
     </div>
   )

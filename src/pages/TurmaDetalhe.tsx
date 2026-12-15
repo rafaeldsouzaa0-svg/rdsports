@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { Users, Plus, Trash2, Dumbbell, CalendarPlus, CalendarDays, Pencil, MessageCircle, Copy, PlayCircle } from 'lucide-react'
+import { Users, Plus, Trash2, Dumbbell, CalendarPlus, CalendarDays, Pencil, MessageCircle, Copy, PlayCircle, ListChecks } from 'lucide-react'
+import LancarResultado from '../components/LancarResultado'
 import { useStore } from '../store'
 import { PageTitle, Card, Button, EmptyState, Field, BotaoVoltar } from '../components/ui'
 import ConvocacaoForm from '../components/ConvocacaoForm'
@@ -22,6 +23,8 @@ export default function TurmaDetalhe() {
   const [formJogo, setFormJogo] = useState<string | null>(null)
   // Aviso "texto copiado" por jogo (id do jogo copiado por último).
   const [copiado, setCopiado] = useState<string | null>(null)
+  // Jogo sem scout: lançar só o placar dos sets (15/12/2026).
+  const [lancandoResultado, setLancandoResultado] = useState<string | null>(null)
   const turmaEncontrada = turmas.find((t) => t.id === id)
   const meusAtletas = atletas.filter((a) => a.turmaId === id && !a.deletedAt)
 
@@ -132,6 +135,10 @@ export default function TurmaDetalhe() {
                   <PlayCircle size={18} /> Começar scout
                 </Button>
               )}
+              <Button className="w-full justify-center mt-2.5" style={{ minHeight: 44 }} onClick={() => setLancandoResultado(j.id)}>
+                <ListChecks size={16} /> Lançar resultado (jogo sem scout)
+              </Button>
+              {lancandoResultado === j.id && <LancarResultado jogo={j} onFechar={() => setLancandoResultado(null)} />}
               {/* Mandar a convocação pro coordenador (pedido 12/11/2026). */}
               <div className="flex gap-2 mt-2.5">
                 <button

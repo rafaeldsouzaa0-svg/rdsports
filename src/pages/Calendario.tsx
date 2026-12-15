@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Calendar as CalendarIcon, ArrowRight, Users, ChevronLeft, ChevronRight, Volleyball, Dumbbell, Trash2, Play, ClipboardList } from 'lucide-react'
+import { Calendar as CalendarIcon, ArrowRight, Users, ChevronLeft, ChevronRight, Volleyball, Dumbbell, Trash2, Play, ClipboardList, ListChecks } from 'lucide-react'
+import LancarResultado from '../components/LancarResultado'
 import { useStore } from '../store'
 import { PageTitle, Card, Button, EmptyState, Field } from '../components/ui'
 import { isoDia, parseDataLocal, encontrarLogoAdversario } from '../utils'
@@ -52,6 +53,7 @@ export default function Calendario() {
   const { escolas, turmas, partidas, jogosAgendados, horariosTreino, sessoesTreino, adversarios, deleteJogoAgendado, criarPartida } = useStore()
   const turmasVisiveis = turmas.filter((t) => !t.deletedAt)
   const [turmaId, setTurmaId] = useState(turmasVisiveis[0]?.id ?? '')
+  const [lancandoResultado, setLancandoResultado] = useState<JogoAgendado | null>(null)
 
   // Chegando de "Salvar e ver no Calendário" (editor de Treinos): abre direto
   // no mês/dia da sessão que acabou de ser salva, pra confirmar visualmente
@@ -302,12 +304,16 @@ export default function Calendario() {
                     </span>
                   </span>
                   {ev.jogoAgendado && (
-                    <span className="flex gap-2">
+                    <span className="flex gap-2 flex-wrap w-full">
                       <button className="rd-btn text-xs" onClick={() => navigate(`/turmas/${ev.jogoAgendado!.turmaId}`)} aria-label="Ver convocação na turma">
                         <Users size={14} /> Convocação
                       </button>
                       <button className="rd-btn rd-btn-gold text-xs" onClick={() => iniciarScoutDeAgendado(ev.jogoAgendado!)}>
                         <Play size={14} /> Iniciar Scout
+                      </button>
+                      {/* Jogo que ficou sem scout: só o placar dos sets (15/12/2026). */}
+                      <button className="rd-btn text-xs" onClick={() => setLancandoResultado(ev.jogoAgendado!)}>
+                        <ListChecks size={14} /> Lançar resultado
                       </button>
                       <button className="rd-btn !p-2 rd-btn-danger" onClick={() => { if (confirm('Excluir este jogo agendado?')) deleteJogoAgendado(ev.jogoAgendado!.id) }} aria-label="Excluir jogo agendado">
                         <Trash2 size={14} />
@@ -325,6 +331,7 @@ export default function Calendario() {
           )}
         </div>
       )}
+      {lancandoResultado && <LancarResultado jogo={lancandoResultado} onFechar={() => setLancandoResultado(null)} />}
     </div>
   )
 }

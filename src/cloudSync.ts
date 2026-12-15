@@ -539,3 +539,14 @@ export async function pullAll(donoId?: string): Promise<DadosNuvem | null> {
 
   return { escolas, turmas, atletas, adversarios, campeonatos, partidas: repararPartidas(partidas), jogosAgendados, avaliacoes, sessoesTreino, bibliotecaExercicios, chamadas, inventario }
 }
+
+/** Apaga da nuvem sets que saíram de uma partida (resultado sem scout editado
+ *  de 3 pra 2 sets, 15/12/2026). O envio normal só faz upsert, então sem isso
+ *  o set apagado voltaria na próxima leitura. Sem login: não faz nada. */
+export async function apagarSetsDaNuvem(ids: string[]): Promise<void> {
+  if (!ids.length) return
+  const ownerId = await getOwnerId()
+  if (!ownerId) return
+  const { error } = await supabase.from('sets_partida').delete().in('id', ids)
+  if (error) console.warn('[sync] não apagou sets removidos', error.message)
+}
