@@ -371,3 +371,32 @@ export function rankings(linhas: LinhaAtletaCompleta[], limite = 3): Ranking[] {
     top('Mais erros que deram ponto', 'erros', (l) => l.errosQueDeramPonto, (l) => `${l.totalGeral.total} ações`),
   ].filter((r) => r.itens.length > 0)
 }
+
+// ------------------------------------------- Escolha antes de mostrar
+// Pedido do Rafael (15/12/2026): a aba Estatísticas abre sem nenhum número e
+// espera ele escolher o que quer ver. A turma começa sem escolha (TURMA_TODAS
+// é a opção "Todas as turmas") e o período também; os números só aparecem
+// quando já tem turma E (período OU um jogo específico).
+
+/** Valor da opção "Todas as turmas" no seletor (vazio = nada escolhido ainda). */
+export const TURMA_TODAS = '__todas__'
+
+export interface EscolhaEstatistica {
+  turma: string // '' = não escolheu; TURMA_TODAS = todas; senão o id da turma
+  periodo: PeriodoEstatistica | null
+  partidaId: string
+}
+
+/** O que ainda falta escolher, na ordem em que aparece na tela. Lista vazia =
+ *  pode mostrar as estatísticas. */
+export function faltaEscolher(e: EscolhaEstatistica): ('turma' | 'periodo')[] {
+  const falta: ('turma' | 'periodo')[] = []
+  if (!e.turma) falta.push('turma')
+  if (!e.periodo && !e.partidaId) falta.push('periodo')
+  return falta
+}
+
+/** id da turma pro filtro (undefined = todas). */
+export function turmaDoFiltro(turma: string): string | undefined {
+  return turma && turma !== TURMA_TODAS ? turma : undefined
+}

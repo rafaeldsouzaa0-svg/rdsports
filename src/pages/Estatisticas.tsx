@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   BarChart3, Users, MapPin, Repeat, Crosshair, Trophy, Target, TrendingUp, ListOrdered, Shield, Flame, ChevronDown, ChevronUp, FileText, Brain,
+  CheckCircle2, Circle, MousePointerClick,
 } from 'lucide-react'
 import { useStore } from '../store'
 import { PageTitle, Card, EmptyState } from '../components/ui'
@@ -15,6 +16,7 @@ import {
 import {
   filtrarPartidas, jogosFinalizados, resumoJogos, origemDosPontos, desempenhoPorNumeroSet, evolucaoPorJogo,
   maioresSequencias, estatisticasPorAtleta, rankings, eficienciaGeral, normalizarNome,
+  faltaEscolher, turmaDoFiltro, TURMA_TODAS,
   type PeriodoEstatistica, type LinhaAtletaCompleta, type ItemOrigem,
 } from '../estatisticasCompletas'
 import { formatDate } from '../utils'
@@ -23,7 +25,6 @@ import { Secao, Kpi, BarraHorizontal, corEf, corPct } from '../components/estati
 import type { SetPartida, Atleta, Partida, FundamentoScout } from '../types'
 
 const ROMANO_POS = ['I', 'II', 'III', 'IV', 'V', 'VI']
-const CHAVE_TURMA = 'rd-estatisticas-turma'
 
 type Aba = 'geral' | 'fundamentos' | 'tatica' | 'atletas' | 'rankings' | 'jogos' | 'quadra'
 const ABAS: { id: Aba; label: string; Icon: typeof BarChart3 }[] = [
@@ -42,11 +43,33 @@ const PERIODOS: { id: PeriodoEstatistica; label: string }[] = [
   { id: 'ULTIMO', label: 'Último jogo' },
 ]
 
-function lerTurmaSalva(): string {
-  try { return localStorage.getItem(CHAVE_TURMA) ?? '' } catch { return '' }
-}
-function salvarTurma(id: string) {
-  try { localStorage.setItem(CHAVE_TURMA, id) } catch { /* sem armazenamento: só não lembra */ }
+/** Aviso mostrado no lugar dos números enquanto o Rafael não escolhe o que
+ *  quer ver (pedido 15/12/2026). Cada passo fica marcado quando é feito. */
+function AvisoEscolha({ falta }: { falta: ('turma' | 'periodo')[] }) {
+  const passos = [
+    { id: 'turma' as const, texto: 'Escolha a turma (ou "Todas as turmas")' },
+    { id: 'periodo' as const, texto: 'Escolha o período: Temporada, Últimos 5 ou Último jogo (ou um jogo específico)' },
+  ]
+  return (
+    <Card className="text-center py-8">
+      <MousePointerClick size={36} className="mx-auto mb-3 rd-accent-text" />
+      <div className="font-black text-lg mb-1">Escolha o que você quer ver</div>
+      <p className="text-sm text-[var(--rd-text-dim)] mb-4">Os números aparecem assim que você escolher.</p>
+      <ul className="grid gap-2 text-sm text-left max-w-sm mx-auto">
+        {passos.map((p) => {
+          const feito = !falta.includes(p.id)
+          return (
+            <li key={p.id} className="flex items-start gap-2">
+              {feito
+                ? <CheckCircle2 size={18} className="shrink-0 mt-0.5" style={{ color: 'var(--rd-positivo)' }} />
+                : <Circle size={18} className="shrink-0 mt-0.5 text-[var(--rd-text-dim)]" />}
+              <span className={feito ? 'text-[var(--rd-text-dim)] line-through' : 'font-semibold'}>{p.texto}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
 }
 
 function ListaOrigem({ titulo, itens, total, cor }: { titulo: string; itens: ItemOrigem[]; total: number; cor: string }) {
@@ -451,18 +474,17 @@ export default function Estatisticas() {
   const escolasAtivas = escolas.filter((e) => !e.deletedAt)
   const turmasAtivas = turmas.filter((t) => !t.deletedAt && escolasAtivas.some((e) => e.id === t.escolaId))
 
-  const [turmaId, setTurmaIdState] = useState<string>(() => {
-    const salva = lerTurmaSalva()
-    return turmasAtivas.some((t) => t.id === salva) ? salva : ''
-  })
-  const [periodo, setPeriodo] = useState<PeriodoEstatistica>('TEMPORADA')
+  // Abre sem nada escolhido (pedido 15/12/2026): '' = turma não escolhida,
+  // TURMA_TODAS = "Todas as turmas"; período null = não escolhido.
+  const [turmaEscolhida, setTurmaEscolhida] = useState<string>('')
+  const turmaId = turmaDoFiltro(turmaEscolhida) ?? ''
+  const [periodo, setPeriodo] = useState<PeriodoEstatistica | null>(null)
   const [partidaId, setPartidaId] = useState('')
   const [adversario, setAdversario] = useState('')
   const [aba, setAba] = useState<Aba>('geral')
 
   const setTurmaId = (id: string) => {
-    setTurmaIdState(id)
-    salvarTurma(id)
+    setTurmaEscolhida(id)
     setPartidaId('')
     setAdversario('')
   }
@@ -475,7 +497,7 @@ export default function Estatisticas() {
   }, [jogosDaTurma])
 
   const filtradas = useMemo(
-    () => filtrarPartidas(partidas, { turmaId: turmaId || undefined, periodo, partidaId: partidaId || undefined, adversario: adversario || undefined }),
+    () => filtrarPartidas(partidas, { turmaId: turmaId || undefined, periodo: periodo ?? 'TEMPORADA', partidaId: partidaId || undefined, adversario: adversario || undefined }),
     [partidas, turmaId, periodo, partidaId, adversario],
   )
   const sets = useMemo(() => filtradas.flatMap((p) => p.setsPartida), [filtradas])
@@ -492,6 +514,8 @@ export default function Estatisticas() {
     )
   }
 
+  const falta = faltaEscolher({ turma: turmaEscolhida, periodo, partidaId })
+  const pronto = falta.length === 0
   const descricaoFiltro = partidaId
     ? 'Jogo escolhido'
     : `${PERIODOS.find((p) => p.id === periodo)?.label}${adversario ? ` · vs ${adversario}` : ''}`
@@ -499,13 +523,16 @@ export default function Estatisticas() {
   return (
     <div>
       <PageTitle icon={<BarChart3 size={22} />} title="Estatísticas"
-        subtitle={`${turmaId ? nomeTurma(turmaId) : 'Todas as turmas'} · ${descricaoFiltro} · ${filtradas.length} jogo(s)`} />
+        subtitle={pronto
+          ? `${turmaId ? nomeTurma(turmaId) : 'Todas as turmas'} · ${descricaoFiltro} · ${filtradas.length} jogo(s)`
+          : 'Escolha a turma e o período'} />
 
       <Card className="mb-4 grid gap-3">
         <label className="grid gap-1 text-xs font-semibold text-[var(--rd-text-dim)]">
           Turma
-          <select className="rd-input" value={turmaId} onChange={(e) => setTurmaId(e.target.value)} style={{ minHeight: 44 }}>
-            <option value="">Todas as turmas</option>
+          <select className="rd-input" value={turmaEscolhida} onChange={(e) => setTurmaId(e.target.value)} style={{ minHeight: 44 }}>
+            <option value="" disabled>Escolha a turma…</option>
+            <option value={TURMA_TODAS}>Todas as turmas</option>
             {escolasAtivas.map((e) => {
               const ts = turmasAtivas.filter((t) => t.escolaId === e.id)
               if (ts.length === 0) return null
@@ -550,6 +577,7 @@ export default function Estatisticas() {
         </div>
       </Card>
 
+      {!pronto ? <AvisoEscolha falta={falta} /> : (<>
       <div className="sticky top-[52px] md:top-0 z-30 -mx-4 px-4 py-2 mb-3" style={{ background: 'var(--rd-bg)' }}>
         <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Seções das estatísticas">
           {ABAS.map(({ id, label, Icon }) => {
@@ -578,6 +606,7 @@ export default function Estatisticas() {
           {aba === 'quadra' && <AbaQuadra sets={sets} nomeDe={nomeDe} atletas={atletas} />}
         </>
       )}
+      </>)}
     </div>
   )
 }
