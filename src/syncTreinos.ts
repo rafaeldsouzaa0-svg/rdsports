@@ -11,7 +11,7 @@
 // reenvio pareceria uma mudança e os aparelhos ficariam "atualizando" a cópia
 // um do outro sem parar.
 import { supabase } from './supabaseClient'
-import type { SessaoTreino, ExercicioBiblioteca, ChamadaTreino, ItemInventario } from './types'
+import type { SessaoTreino, ExercicioBiblioteca, ChamadaTreino, ItemInventario, AvaliacaoJogo } from './types'
 
 type ComDatas = { id: string; updatedAt?: string; deletedAt?: string }
 
@@ -94,7 +94,7 @@ export async function lerTabelaInteira(tabela: string, ownerId: string, colunas 
 
 export async function enviarTreinos(
   ownerId: string,
-  estado: { sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas?: ChamadaTreino[]; inventario?: ItemInventario[] },
+  estado: { sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas?: ChamadaTreino[]; inventario?: ItemInventario[]; avaliacoesJogo?: AvaliacaoJogo[] },
 ): Promise<void> {
   if (estado.sessoesTreino.length) await enviar('sessoes_treino', estado.sessoesTreino.map((s) => paraLinha(s, ownerId)))
   if (estado.bibliotecaExercicios.length) await enviar('exercicios_biblioteca', estado.bibliotecaExercicios.map((e) => paraLinha(e, ownerId)))
@@ -102,20 +102,24 @@ export async function enviarTreinos(
   if (estado.chamadas?.length) await enviar('chamadas_treino', estado.chamadas.map((c) => paraLinha(c, ownerId)))
   // Inventário das escolas (28/11/2026): mesmo esquema, tabela `inventario_itens`.
   if (estado.inventario?.length) await enviar('inventario_itens', estado.inventario.map((i) => paraLinha(i, ownerId)))
+  // Avaliação do jogo (15/12/2026): mesmo esquema, tabela `avaliacoes_jogo`.
+  if (estado.avaliacoesJogo?.length) await enviar('avaliacoes_jogo', estado.avaliacoesJogo.map((a) => paraLinha(a, ownerId)))
 }
 
-export async function lerTreinos(ownerId: string): Promise<{ sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas: ChamadaTreino[]; inventario: ItemInventario[] }> {
+export async function lerTreinos(ownerId: string): Promise<{ sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas: ChamadaTreino[]; inventario: ItemInventario[]; avaliacoesJogo: AvaliacaoJogo[] }> {
   const colunas = 'id, dados, updated_at, deleted_at'
-  const [sessoes, exercicios, chamadas, inventario] = await Promise.all([
+  const [sessoes, exercicios, chamadas, inventario, avaliacoesJogo] = await Promise.all([
     lerTabelaInteira('sessoes_treino', ownerId, colunas),
     lerTabelaInteira('exercicios_biblioteca', ownerId, colunas),
     lerTabelaInteira('chamadas_treino', ownerId, colunas),
     lerTabelaInteira('inventario_itens', ownerId, colunas),
+    lerTabelaInteira('avaliacoes_jogo', ownerId, colunas),
   ])
   return {
     sessoesTreino: sessoes.map((l) => daLinha<SessaoTreino>(l)),
     bibliotecaExercicios: exercicios.map((l) => daLinha<ExercicioBiblioteca>(l)),
     chamadas: chamadas.map((l) => daLinha<ChamadaTreino>(l)),
     inventario: inventario.map((l) => daLinha<ItemInventario>(l)),
+    avaliacoesJogo: avaliacoesJogo.map((l) => daLinha<AvaliacaoJogo>(l)),
   }
 }

@@ -18,6 +18,7 @@ const TurmaDetalhe = lazy(() => import('./pages/TurmaDetalhe'))
 const AtletaPerfil = lazy(() => import('./pages/AtletaPerfil'))
 const ModoJogo = lazy(() => import('./pages/ModoJogo'))
 const Relatorio = lazy(() => import('./pages/Relatorio'))
+const AvaliacaoJogoPagina = lazy(() => import('./pages/AvaliacaoJogo'))
 const Historico = lazy(() => import('./pages/Historico'))
 const Estatisticas = lazy(() => import('./pages/Estatisticas'))
 const Calendario = lazy(() => import('./pages/Calendario'))
@@ -149,6 +150,7 @@ function LayoutApp() {
           <Route path="/atletas/:id" element={<AtletaPerfil />} />
           <Route path="/scout/:id" element={<ModoJogo />} />
           <Route path="/relatorio/:id" element={<Relatorio />} />
+          <Route path="/avaliacao/:id" element={<AvaliacaoJogoPagina />} />
           <Route path="/historico" element={<Historico />} />
           <Route path="/estatisticas" element={<Estatisticas />} />
           <Route path="/calendario" element={<Calendario />} />

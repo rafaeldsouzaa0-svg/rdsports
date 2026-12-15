@@ -19,7 +19,7 @@ import { resultadoDaNuvem, repararPartidas, repararRally } from './repararScout'
 import {
   normalizarPosicao,
   type Escola, type Turma, type Atleta, type Adversario, type Campeonato, type Partida, type SetPartida, type Rally, type RallyEvento,
-  type JogoAgendado, type AvaliacaoPeriodica, type SessaoTreino, type ExercicioBiblioteca, type ChamadaTreino, type ItemInventario, type FundamentoScout, type ResultadoEvento, type FormatoPartida,
+  type JogoAgendado, type AvaliacaoPeriodica, type SessaoTreino, type ExercicioBiblioteca, type ChamadaTreino, type ItemInventario, type AvaliacaoJogo, type FundamentoScout, type ResultadoEvento, type FormatoPartida,
 } from './types'
 
 export interface DadosNuvem {
@@ -38,6 +38,8 @@ export interface DadosNuvem {
   chamadas: ChamadaTreino[]
   // Inventário das escolas (28/11/2026 — ver inventario.ts e syncTreinos.ts).
   inventario: ItemInventario[]
+  // Avaliação do jogo (15/12/2026 — ver avaliacaoJogo.ts).
+  avaliacoesJogo: AvaliacaoJogo[]
 }
 
 async function getOwnerId(): Promise<string | null> {
@@ -121,7 +123,7 @@ async function getOrCreateAdversarioTreino(ownerId: string): Promise<string> {
 export async function pushAll(estado: {
   escolas: Escola[]; turmas: Turma[]; atletas: Atleta[]; adversarios: Adversario[]
   campeonatos: Campeonato[]; partidas: Partida[]; jogosAgendados: JogoAgendado[]; avaliacoes: AvaliacaoPeriodica[]
-  sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas?: ChamadaTreino[]; inventario?: ItemInventario[]
+  sessoesTreino: SessaoTreino[]; bibliotecaExercicios: ExercicioBiblioteca[]; chamadas?: ChamadaTreino[]; inventario?: ItemInventario[]; avaliacoesJogo?: AvaliacaoJogo[]
 }, estagiario?: { donoId: string }): Promise<void> {
   // Perfil Estagiário (28/11/2026): grava na conta do treinador e SÓ o que o
   // estagiário pode mexer — inventário, scout (partidas) e jogos agendados
@@ -535,9 +537,9 @@ export async function pullAll(donoId?: string): Promise<DadosNuvem | null> {
     notas: av.notas ?? {}, observacoes: av.observacoes ?? undefined, updatedAt: av.updated_at ?? undefined,
   }))
 
-  const { sessoesTreino, bibliotecaExercicios, chamadas, inventario } = await lerTreinos(ownerId)
+  const { sessoesTreino, bibliotecaExercicios, chamadas, inventario, avaliacoesJogo } = await lerTreinos(ownerId)
 
-  return { escolas, turmas, atletas, adversarios, campeonatos, partidas: repararPartidas(partidas), jogosAgendados, avaliacoes, sessoesTreino, bibliotecaExercicios, chamadas, inventario }
+  return { escolas, turmas, atletas, adversarios, campeonatos, partidas: repararPartidas(partidas), jogosAgendados, avaliacoes, sessoesTreino, bibliotecaExercicios, chamadas, inventario, avaliacoesJogo }
 }
 
 /** Apaga da nuvem sets que saíram de uma partida (resultado sem scout editado

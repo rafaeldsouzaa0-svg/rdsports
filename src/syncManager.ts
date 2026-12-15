@@ -143,7 +143,7 @@ async function executarPush() {
     await pushAll({
       escolas: s.escolas, turmas: s.turmas, atletas: s.atletas, adversarios: s.adversarios,
       campeonatos: s.campeonatos, partidas: s.partidas, jogosAgendados: s.jogosAgendados, avaliacoes: s.avaliacoes,
-      sessoesTreino: s.sessoesTreino, bibliotecaExercicios: s.bibliotecaExercicios, chamadas: s.chamadas ?? [], inventario: s.inventario ?? [],
+      sessoesTreino: s.sessoesTreino, bibliotecaExercicios: s.bibliotecaExercicios, chamadas: s.chamadas ?? [], inventario: s.inventario ?? [], avaliacoesJogo: s.avaliacoesJogo ?? [],
       ...(estagiario ? {
         turmas: turmasLiberadas,
         partidas: s.partidas.filter((p) => idsTurmas.has(p.turmaId)),

@@ -394,6 +394,26 @@ export interface AvaliacaoPeriodica {
   updatedAt?: string
 }
 
+/** Avaliação do jogo pelo treinador (pedido 15/12/2026): nota de 1 a 5 em
+ *  cada critério (fundamentos + tática, comunicação...), pro time e, se
+ *  quiser, pra cada atleta. Um registro por partida — o id é o próprio id da
+ *  partida, pra dois aparelhos mexerem no MESMO registro. Notas que não
+ *  foram dadas simplesmente não aparecem. Sincroniza inteira (coluna
+ *  `dados`) na tabela `avaliacoes_jogo`. Ver avaliacaoJogo.ts. */
+export interface AvaliacaoJogo {
+  id: string
+  partidaId: string
+  turmaId: string
+  /** Critério (ver CRITERIOS_JOGO) → nota 1..5. */
+  time: Record<string, number>
+  /** atletaId → critério → nota 1..5. */
+  atletas: Record<string, Record<string, number>>
+  observacao?: string
+  createdAt: string
+  updatedAt?: string
+  deletedAt?: string
+}
+
 export const CRITERIOS_AVALIACAO_PADRAO = [
   'Saque', 'Recepção', 'Levantamento', 'Ataque', 'Bloqueio', 'Defesa',
   'Tática', 'Tomada de decisão', 'Comunicação', 'Posicionamento',

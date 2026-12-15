@@ -19,6 +19,9 @@ import { gerarHtmlRelatorioPartida, gerarHtmlRelatorioAtleta, baixarHtml, abrirP
 import type { Partida, SetPartida, Atleta } from '../types'
 import LancarResultado from '../components/LancarResultado'
 import { ehResultadoSemScout } from '../resultadoManual'
+import { temScout, compararTime, resumirComparacao, mediaDasNotas, ESCALA } from '../avaliacaoJogo'
+import { useEhEstagiario } from '../estagiario'
+import { ClipboardCheck } from 'lucide-react'
 
 const ROMANO = ['I', 'II', 'III', 'IV', 'V', 'VI']
 
@@ -616,6 +619,34 @@ function SecaoScout({ titulo, sets, atletas, partida, rotuloRecorte }: { titulo:
   )
 }
 
+/** Cartão "Avaliação do jogo" (15/12/2026): leva pro questionário de 1 a 5
+ *  e, depois de avaliado, mostra a média e quantos fundamentos batem com o scout. */
+function CartaoAvaliacao({ partida }: { partida: Partida }) {
+  const avaliacao = useStore((s) => (s.avaliacoesJogo ?? []).find((a) => a.id === partida.id && !a.deletedAt))
+  const estagiario = useEhEstagiario()
+  if (estagiario && !avaliacao) return null
+  const media = avaliacao ? mediaDasNotas(avaliacao.time) : null
+  const resumo = avaliacao && temScout(partida) ? resumirComparacao(compararTime(avaliacao, partida)) : null
+  const qtdAtletas = avaliacao ? Object.keys(avaliacao.atletas).length : 0
+  return (
+    <Card className="mb-5">
+      <div className="text-sm font-bold flex items-center gap-2 mb-1"><ClipboardCheck size={16} className="rd-accent-text" /> Avaliação do jogo</div>
+      {avaliacao ? (
+        <p className="text-xs text-[var(--rd-text-dim)] mb-3">
+          {media != null ? <>Média do time: <b className="text-[var(--rd-text)]">{media}</b> ({ESCALA[Math.round(media)]})</> : 'Sem notas do time'}
+          {qtdAtletas > 0 && <> · {qtdAtletas} atleta(s) avaliada(s)</>}
+          {resumo && resumo.comparados > 0 && <> · <b className="text-[var(--rd-positivo)]">{resumo.batem} de {resumo.comparados}</b> batem com o scout</>}
+        </p>
+      ) : (
+        <p className="text-xs text-[var(--rd-text-dim)] mb-3">Dê uma nota de 1 a 5 em cada fundamento, pro time e pras atletas{temScout(partida) ? ', e veja se bate com o scout' : ''}.</p>
+      )}
+      <Link to={`/avaliacao/${partida.id}`} className={`rd-btn ${avaliacao ? '' : 'rd-btn-gold'} text-sm w-full justify-center`} style={{ minHeight: 44 }}>
+        <ClipboardCheck size={16} /> {avaliacao ? 'Ver avaliação' : 'Avaliar jogo'}
+      </Link>
+    </Card>
+  )
+}
+
 export default function Relatorio() {
   const { id } = useParams()
   const { partidas, atletas, adversarios } = useStore()
@@ -676,6 +707,8 @@ export default function Relatorio() {
           ))}
         </div>
       </Card>
+
+      {partida.tipo === 'JOGO' && <CartaoAvaliacao partida={partida} />}
 
       {semScout && (
         <Card className="mb-5">
