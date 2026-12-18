@@ -20,7 +20,7 @@ import { useStore } from './store'
 import { pullAll, pushAll } from './cloudSync'
 import { useSyncStatus } from './syncStatus'
 import { definirTravaEstagiario } from './store'
-import { usePerfil, descobrirPerfil, inventarioDoEstagiario, PERFIL_DONO, type PerfilAcesso } from './estagiario'
+import { usePerfil, descobrirPerfil, inventarioDoEstagiario, PERFIL_DONO, marcadorDoPerfil, precisaLimparAparelho, type PerfilAcesso } from './estagiario'
 
 // --- Perfil Estagiário (28/11/2026) ---
 // Os dados guardados no aparelho são de UM perfil só: a conta do treinador
@@ -30,9 +30,9 @@ import { usePerfil, descobrirPerfil, inventarioDoEstagiario, PERFIL_DONO, type P
 // escola que não é mais dele. Os dados da nuvem não são tocados.
 const CHAVE_MODO = 'rdsports-modo-dados'
 
-function marcadorDoPerfil(p: PerfilAcesso): string {
-  return p.papel === 'ESTAGIARIO' ? `estagiario:${p.donoId}:${[...p.escolas].sort().join(',')}` : 'dono'
-}
+// Desde 18/12/2026 (vários treinadores) a marca inclui a CONTA: se outra
+// conta entra no mesmo aparelho, ele limpa a cópia local antes de mostrar
+// qualquer coisa — nunca mostra os times de um treinador pra outro.
 function lerMarcador(): string {
   try { return localStorage.getItem(CHAVE_MODO) ?? 'dono' } catch { return 'dono' }
 }
@@ -58,11 +58,12 @@ async function aplicarPerfil(p: PerfilAcesso) {
   }
   definirTravaEstagiario(p.papel === 'ESTAGIARIO')
   const marcador = marcadorDoPerfil(p)
-  if (lerMarcador() !== marcador) {
+  const guardado = lerMarcador()
+  if (precisaLimparAparelho(guardado, marcador, usePerfil.getState().userId, p.userId)) {
     aplicandoDaNuvem = true
     try { useStore.getState().limparDadosLocais() } finally { aplicandoDaNuvem = false }
-    gravarMarcador(marcador)
   }
+  if (guardado !== marcador) gravarMarcador(marcador)
   usePerfil.getState().definir(p)
 }
 
@@ -183,7 +184,7 @@ async function sairDoPerfilEstagiario() {
   // Guarda de quem era o perfil — a próxima conta que entrar é conferida no
   // banco antes de ver qualquer coisa.
   const ultimo = { ...PERFIL_DONO, userId: usePerfil.getState().userId }
-  if (lerMarcador() !== 'dono') await aplicarPerfil(ultimo)
+  if (lerMarcador().startsWith('estagiario')) await aplicarPerfil(ultimo)
   else { definirTravaEstagiario(false); usePerfil.getState().definir(ultimo) }
 }
 
@@ -218,6 +219,18 @@ async function iniciarSync() {
   window.addEventListener('pagehide', flush)
   window.addEventListener('online', () => { void executarPush() })
   window.addEventListener('offline', () => { useSyncStatus.getState().setStatus('offline') })
+}
+
+/** Antes de sair da conta (18/12/2026): manda pra nuvem o que ainda não
+ *  subiu, pra nada se perder se outra conta entrar depois neste aparelho.
+ *  Devolve false se não deu (sem internet) e ainda havia algo pendente. */
+export async function enviarAntesDeSair(limiteMs = 10000): Promise<boolean> {
+  if (!logadoAtual || usePerfil.getState().papel === 'AGUARDANDO') return true
+  const havia = !!debounceTimer || useSyncStatus.getState().status !== 'sincronizado'
+  if (!havia) return true
+  if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null }
+  await Promise.race([executarPush(), new Promise((ok) => setTimeout(ok, limiteMs))])
+  return useSyncStatus.getState().status === 'sincronizado'
 }
 
 export function initSyncManager() {

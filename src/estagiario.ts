@@ -37,6 +37,44 @@ export interface PerfilAcesso {
 
 export const PERFIL_DONO: PerfilAcesso = { papel: 'DONO', escolas: [] }
 
+// --- Vários treinadores no mesmo app (pedido do Rafael, 18/12/2026) -------
+// "Quero compartilhar o aplicativo com um outro técnico ... sem misturar os
+// times". Os dados já eram separados por conta no banco (owner_id + regras de
+// acesso). Faltava: (1) quem cria conta poder dizer que é TREINADOR e entrar
+// direto, em vez de cair em "Aguardando aceite"; (2) o aparelho nunca mostrar
+// os dados de uma conta pra outra conta que entrar nele.
+
+/** O que a pessoa escolheu no cadastro (fica em `user_metadata.tipo`). */
+export type TipoConta = 'TREINADOR' | 'ESTAGIARIO'
+
+/** Qual é o papel da conta: tem escola própria = treinador; liberada por um
+ *  treinador = estagiário; escolheu "Sou treinador" no cadastro = treinador
+ *  (ainda sem escolas); senão, aguardando um treinador aceitar. */
+export function papelDaConta(o: { temEscolasProprias: boolean; liberadaComoEstagiario: boolean; tipoEscolhido?: unknown }): Papel {
+  if (o.temEscolasProprias) return 'DONO'
+  if (o.liberadaComoEstagiario) return 'ESTAGIARIO'
+  if (o.tipoEscolhido === 'TREINADOR') return 'DONO'
+  return 'AGUARDANDO'
+}
+
+/** Marca de QUEM são os dados guardados no aparelho. Inclui a conta: se
+ *  outra conta entrar, a marca muda e o aparelho limpa a cópia local antes
+ *  de mostrar qualquer coisa. */
+export function marcadorDoPerfil(p: PerfilAcesso): string {
+  if (p.papel === 'ESTAGIARIO') return `estagiario:${p.userId ?? ''}:${p.donoId}:${[...p.escolas].sort().join(',')}`
+  return `dono:${p.userId ?? ''}`
+}
+
+/** O aparelho precisa apagar a cópia local antes de abrir esse perfil?
+ *  `marcadorGuardado` = marca dos dados que já estão no aparelho. Aparelho
+ *  de antes desta versão tem a marca 'dono' (sem conta): é do treinador que
+ *  já usava o app, então só limpa se entrou OUTRA conta. */
+export function precisaLimparAparelho(marcadorGuardado: string, novo: string, userIdAnterior?: string, userIdNovo?: string): boolean {
+  if (marcadorGuardado === novo) return false
+  if (marcadorGuardado === 'dono' && novo.startsWith('dono:')) return !!userIdAnterior && userIdAnterior !== userIdNovo
+  return true
+}
+
 // --- Telas que o estagiário pode abrir ---
 // Início, Escolas (só as liberadas), turma, perfil da atleta, inventário,
 // jogos já feitos (Histórico + Relatório = scout), Estatísticas e
@@ -156,9 +194,14 @@ export async function descobrirPerfil(): Promise<PerfilAcesso | null> {
   if (error || erroProprias) return null
   // Conta que já tem escolas próprias é de treinador e nunca vira estagiário
   // (senão o aparelho apagaria os dados dela pra entrar no modo estagiário).
-  if (proprias && proprias.length) return { ...PERFIL_DONO, userId: user.id }
   const perfil = perfilDasLinhas(data ?? [], user.id, user.email)
-  if (perfil.papel === 'ESTAGIARIO') return { ...perfil, userId: user.id }
+  const papel = papelDaConta({
+    temEscolasProprias: !!(proprias && proprias.length),
+    liberadaComoEstagiario: perfil.papel === 'ESTAGIARIO',
+    tipoEscolhido: user.user_metadata?.tipo,
+  })
+  if (papel === 'DONO') return { ...PERFIL_DONO, userId: user.id }
+  if (papel === 'ESTAGIARIO') return { ...perfil, userId: user.id }
   const nome = typeof user.user_metadata?.nome === 'string' ? user.user_metadata.nome : undefined
   return { papel: 'AGUARDANDO', escolas: [], nome, userId: user.id }
 }
@@ -174,15 +217,45 @@ export function perfilConhecido(perfil: PerfilAcesso, userId: string, temDadosNo
 
 /** Conta nova pede acesso ao treinador (tabela `pedidos_estagiario`). Se já
  *  pediu, não faz nada. Devolve a situação do pedido. */
-export async function pedirAcesso(): Promise<'PENDENTE' | 'RECUSADO' | null> {
+export interface MeuPedido {
+  status: 'PENDENTE' | 'RECUSADO'
+  treinadorEmail: string | null
+}
+
+/** O pedido de acesso desta conta, se já existe. */
+export async function meuPedido(): Promise<MeuPedido | null> {
+  const { data: u } = await supabase.auth.getUser()
+  if (!u.user) return null
+  const { data } = await supabase.from('pedidos_estagiario').select('status, treinador_email').eq('user_id', u.user.id).maybeSingle()
+  return data ? { status: data.status as MeuPedido['status'], treinadorEmail: data.treinador_email ?? null } : null
+}
+
+/** Manda o pedido de acesso pro treinador do e-mail informado (desde
+ *  18/12/2026 só esse treinador vê o pedido). Se já havia um pedido (pra
+ *  outro treinador, ou recusado), ele é trocado por este. */
+export async function pedirAcesso(emailTreinador: string): Promise<{ ok: boolean; erro?: string }> {
   const { data: u } = await supabase.auth.getUser()
   const user = u.user
-  if (!user?.email) return null
-  const { data: atual } = await supabase.from('pedidos_estagiario').select('status').eq('user_id', user.id).maybeSingle()
-  if (atual) return atual.status as 'PENDENTE' | 'RECUSADO'
+  if (!user?.email) return { ok: false, erro: 'Entre na sua conta de novo.' }
+  const treinador = normalizarEmail(emailTreinador)
+  if (!emailValido(treinador)) return { ok: false, erro: 'Digite o e-mail do seu treinador.' }
+  if (treinador === normalizarEmail(user.email)) return { ok: false, erro: 'Esse é o seu próprio e-mail. Digite o e-mail do seu treinador.' }
+  await supabase.from('pedidos_estagiario').delete().eq('user_id', user.id)
   const nome = typeof user.user_metadata?.nome === 'string' ? user.user_metadata.nome : null
-  const { error } = await supabase.from('pedidos_estagiario').insert({ email: normalizarEmail(user.email), nome })
-  return error ? null : 'PENDENTE'
+  const { error } = await supabase.from('pedidos_estagiario').insert({ email: normalizarEmail(user.email), nome, treinador_email: treinador })
+  if (error) return { ok: false, erro: 'Não deu pra mandar o pedido agora. Confira a internet e tente de novo.' }
+  return { ok: true }
+}
+
+/** "Na verdade sou treinador": marca a conta como treinador (entra direto,
+ *  com o app vazio) e apaga o pedido de estagiário, se houver. */
+export async function virarTreinador(): Promise<{ ok: boolean; erro?: string }> {
+  const { data: u } = await supabase.auth.getUser()
+  if (!u.user) return { ok: false, erro: 'Entre na sua conta de novo.' }
+  const { error } = await supabase.auth.updateUser({ data: { tipo: 'TREINADOR' } })
+  if (error) return { ok: false, erro: 'Não deu pra mudar agora. Confira a internet e tente de novo.' }
+  await supabase.from('pedidos_estagiario').delete().eq('user_id', u.user.id)
+  return { ok: true }
 }
 
 /** Quantos pedidos de estagiário estão esperando o treinador (Início e

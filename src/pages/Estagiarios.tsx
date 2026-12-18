@@ -170,7 +170,7 @@ export default function Estagiarios() {
               <div>
                 <p className="font-bold mb-1">Como funciona</p>
                 <ol className="list-decimal pl-4 space-y-0.5 text-[var(--rd-text-dim)]">
-                  <li>O estagiário cria uma conta no app, confirma o e-mail e entra.</li>
+                  <li>O estagiário cria uma conta no app escolhendo <strong>Estagiário</strong>, confirma o e-mail, entra e digita <strong>o seu e-mail</strong> ({user?.email ?? 'o e-mail da sua conta'}).</li>
                   <li>O pedido dele aparece aqui. Você marca a escola e toca em Aceitar.</li>
                   <li>Ele abre o app e já vê só aquela escola: jogos, estatísticas e perfil das atletas. Ele pode fazer o scout ao vivo e ajustar o inventário.</li>
                 </ol>
@@ -196,7 +196,7 @@ export default function Estagiarios() {
           {lista === null ? (
             !erro && <p className="text-sm text-[var(--rd-text-dim)]">Carregando…</p>
           ) : lista.length === 0 ? (
-            pedidos.length === 0 && <EmptyState icon={<UserCog size={40} />} text="Nenhum estagiário ainda. Quando alguém criar conta, o pedido aparece aqui." />
+            pedidos.length === 0 && <EmptyState icon={<UserCog size={40} />} text="Nenhum estagiário ainda. Quando um estagiário pedir acesso com o seu e-mail, o pedido aparece aqui." />
           ) : (
             <div className="grid gap-3">
               {lista.map((x) => (
